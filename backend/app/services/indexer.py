@@ -1,0 +1,97 @@
+"""Indexing pipeline: clone -> chunk -> embed -> store.
+
+Two chunk families go into the same store, told apart by chunk_type:
+code chunks (function/class/section/...) and commit chunks. That is what
+lets one chat answer both "where is login handled?" and "why was this
+function changed?".
+
+Incremental sync compares the stored head SHA with the new HEAD and only
+re-embeds changed files + new commits.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from .. import db
+from . import repo_loader
+from .chunker import Chunk, chunk_file
+from .embeddings import get_embedder
+from .vector_store import get_store
+
+BATCH_SIZE = 64
+
+
+def _embed_and_store(store, embedder, chunks: list[Chunk]) -> None:
+    for start in range(0, len(chunks), BATCH_SIZE):
+        batch = chunks[start:start + BATCH_SIZE]
+        # Prefix path + symbol so embeddings carry location context.
+        texts = [f"{c.path} {c.symbol or ''}\n{c.text}" for c in batch]
+        store.upsert(batch, embedder.embed(texts))
+
+
+def _chunk_files(root: Path, rel_paths: list[str], repo_id: int,
+                 head: str) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    for rel in rel_paths:
+        source = repo_loader.read_file(root, Path(rel))
+        if source is None:
+            continue
+        for chunk in chunk_file(rel, source):
+            chunk.repo_id = repo_id
+            chunk.commit_sha = head
+            chunks.append(chunk)
+    return chunks
+
+
+def index_repo(repo_id: int, incremental: bool = False) -> None:
+    """Run as a FastAPI background task; progress lands in the repos table."""
+    repo = db.get_repo(repo_id)
+    if repo is None:
+        return
+    db.update_repo(repo_id, status="indexing", error=None)
+    try:
+        embedder = get_embedder()
+        store = get_store(embedder.dim)
+        root = repo_loader.clone_or_update(repo["owner"], repo["name"],
+                                           repo["branch"])
+        head = repo_loader.head_sha(root)
+        branch = repo_loader.current_branch(root)
+        old_sha = repo["head_sha"] if incremental else None
+
+        if old_sha and old_sha != head:
+            changed, deleted = repo_loader.changed_files(root, old_sha, head)
+            changed = [p for p in changed
+                       if repo_loader.is_indexable(Path(p), 0)
+                       and (root / p).exists()
+                       and (root / p).stat().st_size <= 300 * 1024]
+            store.delete_paths(repo_id, changed + deleted)
+            code_chunks = _chunk_files(root, changed, repo_id, head)
+            files_indexed = repo["files_indexed"]
+            commits = repo_loader.read_commits(root, since_sha=old_sha)
+        elif old_sha == head:
+            db.update_repo(repo_id, status="ready", branch=branch)
+            return  # already up to date
+        else:
+            store.delete_repo(repo_id)
+            rel_files = repo_loader.iter_indexable_files(root)
+            code_chunks = _chunk_files(
+                root, [str(p) for p in rel_files], repo_id, head)
+            files_indexed = len(rel_files)
+            commits = repo_loader.read_commits(root)
+
+        commit_chunks = []
+        for commit in commits:
+            chunk = commit.to_chunk()
+            chunk.repo_id = repo_id
+            commit_chunks.append(chunk)
+
+        _embed_and_store(store, embedder, code_chunks + commit_chunks)
+        total_chunks = len(store.all_chunks(repo_id))
+        db.update_repo(
+            repo_id, status="ready", branch=branch, head_sha=head,
+            files_indexed=files_indexed, chunks_indexed=total_chunks,
+            commits_indexed=repo["commits_indexed"] + len(commits)
+            if incremental else len(commits),
+        )
+    except Exception as exc:  # surfaced via status endpoint, never swallowed
+        db.update_repo(repo_id, status="error", error=str(exc)[:1000])

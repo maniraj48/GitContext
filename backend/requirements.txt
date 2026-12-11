@@ -1,0 +1,10 @@
+# Core (enough to run the scaffold with zero external services)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+
+# Real semantic embeddings (EMBEDDING_BACKEND=sentence-transformers)
+# sentence-transformers>=2.7
+
+# Qdrant vector database (VECTOR_BACKEND=qdrant)
+# qdrant-client>=1.9

@@ -1,0 +1,62 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #0d1117;
+  color: #e6edf3;
+}
+.app { max-width: 860px; margin: 0 auto; padding: 32px 20px 120px; }
+header h1 { margin: 0; font-size: 34px; letter-spacing: -0.5px; }
+header p { color: #8b949e; margin: 6px 0 24px; }
+form { display: flex; gap: 10px; }
+input {
+  flex: 1; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid #30363d; background: #161b22; color: inherit;
+  font-size: 15px;
+}
+input:focus { outline: 2px solid #2f81f7; border-color: transparent; }
+button {
+  padding: 12px 20px; border: 0; border-radius: 10px; cursor: pointer;
+  background: #238636; color: #fff; font-weight: 600; font-size: 15px;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.link {
+  background: none; color: #2f81f7; padding: 0 0 0 10px; font-weight: 500;
+}
+.error { color: #f85149; }
+.status {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  margin: 18px 0; padding: 12px 16px; border: 1px solid #30363d;
+  border-radius: 10px; background: #161b22; color: #c9d1d9;
+}
+.badge {
+  padding: 2px 10px; border-radius: 999px; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 0.5px; background: #30363d;
+}
+.badge.ready { background: #238636; color: #fff; }
+.badge.indexing, .badge.pending { background: #9e6a03; color: #fff; }
+.badge.error { background: #da3633; color: #fff; }
+.samples { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 20px; }
+.samples button {
+  background: #161b22; border: 1px solid #30363d; color: #c9d1d9;
+  font-weight: 500; padding: 9px 14px;
+}
+.chat { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.msg {
+  padding: 14px 16px; border-radius: 12px; max-width: 92%;
+  border: 1px solid #30363d; background: #161b22;
+}
+.msg.user { align-self: flex-end; background: #1f3a5f; border-color: #2f81f7; }
+.msg pre {
+  margin: 0; white-space: pre-wrap; word-break: break-word;
+  font-family: inherit; font-size: 15px; line-height: 1.55;
+}
+.citations { margin: 12px 0 0; padding-left: 18px; }
+.citations li { margin: 4px 0; }
+.citations a { color: #2f81f7; text-decoration: none; font-size: 14px; }
+.citations a:hover { text-decoration: underline; }
+.ask-form {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: 20px; width: min(820px, calc(100% - 40px));
+  background: #0d1117; padding: 8px 0;
+}
