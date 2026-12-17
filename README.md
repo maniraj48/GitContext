@@ -84,9 +84,9 @@ See `.env.example` for all settings.
 
 ```bash
 curl -X POST localhost:8000/repos -H 'Content-Type: application/json' \
-  -d '{"url": "https://github.com/maniraj48/knowledge-vault-ai"}'
+  -d '{"url": "https://github.com/owner/example-repo"}'
 curl -X POST localhost:8000/repos/1/chat -H 'Content-Type: application/json' \
-  -d '{"question": "Where are documents chunked?"}'
+  -d '{"question": "Where is login handled?"}'
 ```
 
 ## Tests

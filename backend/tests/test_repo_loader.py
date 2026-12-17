@@ -10,8 +10,8 @@ from app.services.repo_loader import is_indexable, parse_github_url  # noqa: E40
 class TestRepoLoader(unittest.TestCase):
     def test_parse_github_url(self):
         self.assertEqual(
-            parse_github_url("https://github.com/maniraj48/knowledge-vault-ai"),
-            ("maniraj48", "knowledge-vault-ai"),
+            parse_github_url("https://github.com/owner/example-repo"),
+            ("owner", "example-repo"),
         )
         self.assertEqual(
             parse_github_url("https://github.com/owner/repo.git/"),

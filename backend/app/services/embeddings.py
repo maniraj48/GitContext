@@ -2,8 +2,8 @@
 
 - HashingEmbedder: zero-dependency dev fallback so the scaffold runs
   immediately. Deterministic token hashing, L2-normalized.
-- SentenceTransformerEmbedder: real semantic embeddings (same stack as
-  Knowledge Vault AI). Enable with EMBEDDING_BACKEND=sentence-transformers.
+- SentenceTransformerEmbedder: real semantic embeddings.
+  Enable with EMBEDDING_BACKEND=sentence-transformers.
   For code, a code-aware model works even better later.
 """
 from __future__ import annotations
