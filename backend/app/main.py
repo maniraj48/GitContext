@@ -124,6 +124,13 @@ def update_settings(payload: SettingsUpdate,
         raise HTTPException(
             status_code=422,
             detail="Pick one of: " + ", ".join(providers.PROVIDERS))
+    existing = db.get_user_settings(user["id"])
+    if (existing and existing["provider"] != payload.provider
+            and not (payload.api_key and payload.api_key.strip())):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Paste your {payload.provider} API key. The saved key "
+                   f"belongs to {existing['provider']} and will not work here.")
     encrypted = (auth.encrypt_api_key(payload.api_key.strip())
                  if payload.api_key and payload.api_key.strip() else None)
     row = db.save_user_settings(
@@ -211,7 +218,7 @@ def chat(repo_id: int, payload: ChatRequest,
             key = auth.decrypt_api_key(row["api_key_encrypted"])
             config = providers.provider_config(row["provider"]) or {}
             if key:
-                llm = {"api_key": key,
+                llm = {"api_key": key, "provider": row["provider"],
                        "base_url": config.get("base_url", row["base_url"]),
                        "model": config.get("model", row["model"])}
     return answer_question(repo, payload.question, payload.top_k, llm=llm)

@@ -683,7 +683,7 @@ export default function App() {
                       <p className="assistant-name">
                         GitContext
                         {msg.mode === "extractive" && (
-                          <span> cited locations, add your API key for written answers</span>
+                          <span> cited locations</span>
                         )}
                       </p>
                       <AnswerText text={msg.text} />

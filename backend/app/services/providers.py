@@ -13,11 +13,11 @@ import urllib.request
 PROVIDERS: dict[str, dict[str, str]] = {
     "Groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
     },
     "Google AI Studio": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.8-flash",
     },
     "OpenRouter": {
         "base_url": "https://openrouter.ai/api/v1",
@@ -54,8 +54,17 @@ def test_api_key(provider: str, api_key: str) -> tuple[bool, str]:
             json.loads(response.read() or b"{}")
         return True, f"Your {provider} API key is working."
     except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            body = json.loads(exc.read() or b"{}")
+            detail = (body.get("error") or {}).get("message", "") or body.get("message", "")
+        except Exception:
+            pass
+        suffix = f" Provider said: {detail}" if detail else ""
         if exc.code in (401, 403):
-            return False, f"{provider} rejected this API key. Check the key and try again."
-        return False, f"{provider} returned an error ({exc.code}). Try again in a bit."
+            return False, (f"{provider} rejected this API key. Make sure you "
+                           f"pasted the full key for {provider}, with no extra "
+                           f"spaces.{suffix}")
+        return False, f"{provider} returned an error ({exc.code}).{suffix}"
     except Exception:
         return False, f"Could not reach {provider}. Check your connection and try again."

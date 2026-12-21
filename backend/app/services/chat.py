@@ -10,6 +10,7 @@ Every answer carries citations linking to exact GitHub lines/commits.
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 
 from ..config import settings
@@ -74,12 +75,14 @@ def _llm_answer(question: str, results: list[ScoredChunk],
     return data["choices"][0]["message"]["content"]
 
 
-def _extractive_answer(question: str, results: list[ScoredChunk]) -> str:
+def _extractive_answer(question: str, results: list[ScoredChunk],
+                       note: str | None = None) -> str:
     if not results:
         return ("I couldn't find anything relevant in the indexed code or "
                 "commit history. Try naming a function, file, or feature.")
-    lines = ["Most relevant places in the codebase (add your own LLM API "
-             "key in Settings for written answers):", ""]
+    header = note or ("Most relevant places in the codebase (add your own "
+                      "LLM API key in Settings for written answers):")
+    lines = [header, ""]
     for i, r in enumerate(results, start=1):
         c = r.chunk
         if c.chunk_type == "commit":
@@ -109,7 +112,24 @@ def answer_question(repo: dict, question: str, top_k: int,
                     (llm or {}).get("model") or settings.llm_model,
                 ),
                 citations=citations, mode="llm")
-        except Exception:
-            pass  # fall through to extractive rather than failing the chat
+        except Exception as exc:
+            # Fall through to extractive, but say why instead of pretending
+            # no key was added.
+            provider = (llm or {}).get("provider") or "the LLM provider"
+            reason = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                try:
+                    body = json.loads(exc.read() or b"{}")
+                    reason = (body.get("error") or {}).get("message", "")
+                except Exception:
+                    pass
+                reason = reason or f"HTTP {exc.code}"
+            note = (f"Your saved {provider} key could not generate an answer"
+                    + (f" ({reason})" if reason else "")
+                    + ". Showing the most relevant places instead. "
+                      "Use Test API key in Settings to check the key:")
+            return ChatResponse(
+                answer=_extractive_answer(question, results, note=note),
+                citations=citations, mode="extractive")
     return ChatResponse(answer=_extractive_answer(question, results),
                         citations=citations, mode="extractive")
