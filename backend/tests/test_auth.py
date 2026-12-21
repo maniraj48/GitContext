@@ -28,3 +28,21 @@ class TestAuth(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestProviders(unittest.TestCase):
+    def test_known_providers_have_config(self):
+        from app.services import providers
+
+        for name in ("Groq", "Google AI Studio", "OpenRouter", "OpenAI"):
+            config = providers.provider_config(name)
+            self.assertIsNotNone(config, name)
+            self.assertTrue(config["base_url"].startswith("https://"))
+            self.assertTrue(config["model"])
+
+    def test_unknown_provider(self):
+        from app.services import providers
+
+        self.assertIsNone(providers.provider_config("Nope"))
+        ok, _ = providers.test_api_key("Nope", "sk-x")
+        self.assertFalse(ok)

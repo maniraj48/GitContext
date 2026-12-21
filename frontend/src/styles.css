@@ -67,8 +67,15 @@ body {
 .topbar {
   flex-shrink: 0;
   display: flex; align-items: center; gap: clamp(16px, 3vw, 44px);
-  padding: 16px 0 14px; border-bottom: 1px solid var(--rule);
-  background: transparent;
+  /* Full-bleed solid bar so the nav clearly stands apart from the
+     graph-paper body below it. */
+  margin: 0 calc(-1 * clamp(16px, 3.5vw, 48px));
+  padding: 14px clamp(16px, 3.5vw, 48px);
+  background: var(--paper-raised);
+  border-bottom: 1px solid var(--rule);
+  box-shadow: 0 6px 18px rgba(22, 35, 46, 0.07);
+  position: relative;
+  z-index: 10;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo-mark {
@@ -112,6 +119,7 @@ button.primary, .repo-form button, .ask-form button {
 button.primary:hover, .repo-form button:hover,
 .ask-form button:hover:not(:disabled) { background: var(--blueprint-deep); }
 button.primary.wide { width: 100%; margin-top: 16px; }
+button.secondary.wide { width: 100%; margin-top: 12px; }
 .ask-form button:disabled {
   background: #8fa9c4; border-color: #8fa9c4; cursor: not-allowed;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   chat, createRepo, deleteApiKey, getRepoStatus, getSettings, getToken,
   login, logout, me, saveSettings, setToken, signup, syncRepo,
+  testSettings,
 } from "./api.js";
 
 const SAMPLE_QUESTIONS = [
@@ -238,6 +239,8 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState(null);
 
   useEffect(() => {
     if (user) {
@@ -253,8 +256,6 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
     try {
       const saved = await saveSettings({
         provider: settings.provider,
-        model: settings.model,
-        base_url: settings.base_url,
         api_key: apiKey.trim() || null,
       });
       setSettings(saved);
@@ -264,6 +265,18 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function testKey() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult(await testSettings());
+    } catch (err) {
+      setTestResult({ ok: false, message: err.message });
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -332,30 +345,25 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                 {settings?.has_api_key &&
                   " A key is saved; paste a new one to replace it."}
               </p>
-              <label htmlFor="provider">Provider</label>
+              <label htmlFor="provider">API provider</label>
               <select
                 id="provider"
-                value={settings?.provider ?? "OpenAI-compatible"}
+                value={settings?.provider ?? "Groq"}
                 onChange={(e) =>
                   setSettings({ ...settings, provider: e.target.value })
                 }
               >
-                <option>OpenAI-compatible</option>
+                {(settings?.providers ?? ["Groq", "Google AI Studio", "OpenRouter", "OpenAI"]).map(
+                  (name) => (
+                    <option key={name}>{name}</option>
+                  )
+                )}
               </select>
-              <label htmlFor="model">Model</label>
-              <input
-                id="model"
-                value={settings?.model ?? ""}
-                onChange={(e) => setSettings({ ...settings, model: e.target.value })}
-              />
-              <label htmlFor="base-url">Base URL</label>
-              <input
-                id="base-url"
-                value={settings?.base_url ?? ""}
-                onChange={(e) =>
-                  setSettings({ ...settings, base_url: e.target.value })
-                }
-              />
+              {settings?.model && (
+                <p className="hint">
+                  Answers will use {settings.model}. No other setup needed.
+                </p>
+              )}
               <label htmlFor="api-key">API key</label>
               <div className="key-row">
                 <input
@@ -381,6 +389,23 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
               <button className="primary wide" type="submit" disabled={busy || !settings}>
                 Save key
               </button>
+              {settings?.has_api_key && (
+                <>
+                  <button
+                    type="button"
+                    className="secondary wide"
+                    onClick={testKey}
+                    disabled={testing}
+                  >
+                    {testing ? "Testing…" : "Test API key"}
+                  </button>
+                  {testResult && (
+                    <p className={testResult.ok ? "success" : "error"}>
+                      {testResult.message}
+                    </p>
+                  )}
+                </>
+              )}
               {settings?.has_api_key && (
                 <button
                   type="button"

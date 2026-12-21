@@ -10,9 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import db
 from .schemas import (AuthResponse, ChatRequest, ChatResponse, LoginRequest,
-                      RepoCreate, RepoOut, SettingsOut, SettingsUpdate,
-                      SignupRequest, UserOut)
-from .services import auth, repo_loader
+                      RepoCreate, RepoOut, SettingsOut, SettingsTestOut,
+                      SettingsUpdate, SignupRequest, UserOut)
+from .services import auth, providers, repo_loader
 from .services.chat import answer_question
 from .services.indexer import index_repo
 
@@ -101,13 +101,14 @@ def me(user: dict = Depends(current_user)) -> dict:
 # --- Per-user LLM settings (bring your own key) ----------------------------
 
 def _settings_out(row: dict | None) -> SettingsOut:
-    if row is None:
-        return SettingsOut(provider="OpenAI-compatible", model="gpt-4o-mini",
-                           base_url="https://api.openai.com/v1",
-                           has_api_key=False)
-    return SettingsOut(provider=row["provider"], model=row["model"],
-                       base_url=row["base_url"],
-                       has_api_key=bool(row["api_key_encrypted"]))
+    provider = row["provider"] if row else providers.DEFAULT_PROVIDER
+    config = providers.provider_config(provider) or {}
+    return SettingsOut(
+        provider=provider,
+        model=config.get("model", ""),
+        has_api_key=bool(row and row["api_key_encrypted"]),
+        providers=list(providers.PROVIDERS),
+    )
 
 
 @app.get("/settings", response_model=SettingsOut)
@@ -118,20 +119,38 @@ def get_settings(user: dict = Depends(current_user)) -> SettingsOut:
 @app.put("/settings", response_model=SettingsOut)
 def update_settings(payload: SettingsUpdate,
                     user: dict = Depends(current_user)) -> SettingsOut:
+    config = providers.provider_config(payload.provider)
+    if config is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Pick one of: " + ", ".join(providers.PROVIDERS))
     encrypted = (auth.encrypt_api_key(payload.api_key.strip())
                  if payload.api_key and payload.api_key.strip() else None)
     row = db.save_user_settings(
-        user["id"], payload.provider.strip() or "OpenAI-compatible",
-        payload.model.strip() or "gpt-4o-mini",
-        payload.base_url.strip() or "https://api.openai.com/v1", encrypted)
+        user["id"], payload.provider, config["model"], config["base_url"],
+        encrypted)
     return _settings_out(row)
+
+
+@app.post("/settings/test", response_model=SettingsTestOut)
+def test_settings(user: dict = Depends(current_user)) -> SettingsTestOut:
+    """Check whether the saved API key works with its provider."""
+    row = db.get_user_settings(user["id"])
+    if not row or not row["api_key_encrypted"]:
+        return SettingsTestOut(
+            ok=False, message="Save an API key first, then test it.")
+    key = auth.decrypt_api_key(row["api_key_encrypted"])
+    if not key:
+        return SettingsTestOut(
+            ok=False, message="Saved key could not be read. Save it again.")
+    ok, message = providers.test_api_key(row["provider"], key)
+    return SettingsTestOut(ok=ok, message=message)
 
 
 @app.delete("/settings/api-key", response_model=SettingsOut)
 def delete_api_key(user: dict = Depends(current_user)) -> SettingsOut:
     db.clear_user_api_key(user["id"])
     return _settings_out(db.get_user_settings(user["id"]))
-
 
 
 @app.post("/repos", response_model=RepoOut, status_code=202)
@@ -190,7 +209,9 @@ def chat(repo_id: int, payload: ChatRequest,
         row = db.get_user_settings(user["id"])
         if row and row["api_key_encrypted"]:
             key = auth.decrypt_api_key(row["api_key_encrypted"])
+            config = providers.provider_config(row["provider"]) or {}
             if key:
-                llm = {"api_key": key, "base_url": row["base_url"],
-                       "model": row["model"]}
+                llm = {"api_key": key,
+                       "base_url": config.get("base_url", row["base_url"]),
+                       "model": config.get("model", row["model"])}
     return answer_question(repo, payload.question, payload.top_k, llm=llm)

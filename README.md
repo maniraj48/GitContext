@@ -44,6 +44,7 @@ backend/   FastAPI
     indexer.py              pipeline + incremental sync
     chat.py                 grounded answers + citations
     auth.py                 password hashing, sessions, key encryption
+    providers.py            Groq / Google AI Studio / OpenRouter / OpenAI config + key test
 ```
 
 ## Run it (zero setup)
@@ -88,7 +89,8 @@ See `.env.example` for all settings.
 | `POST` | `/auth/logout` | Invalidate the session token |
 | `GET` | `/auth/me` | Current user (Bearer token) |
 | `GET` | `/settings` | Your LLM provider/model; whether a key is saved |
-| `PUT` | `/settings` | Save provider/model/base URL and your API key (encrypted at rest) |
+| `PUT` | `/settings` | Save provider (Groq, Google AI Studio, OpenRouter, OpenAI) and your API key (encrypted at rest); model is picked per provider |
+| `POST` | `/settings/test` | Check whether your saved API key works |
 | `DELETE` | `/settings/api-key` | Remove your saved API key |
 
 ```bash

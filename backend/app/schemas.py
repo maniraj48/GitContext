@@ -69,15 +69,19 @@ class AuthResponse(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
-    provider: str = "OpenAI-compatible"
-    model: str = "gpt-4o-mini"
-    base_url: str = "https://api.openai.com/v1"
-    # Omit or leave empty to keep the previously saved key.
+    # The user only picks a provider and pastes their key. Model and
+    # base URL are decided by the backend per provider.
+    provider: str = "Groq"
     api_key: str | None = None
 
 
 class SettingsOut(BaseModel):
     provider: str
     model: str
-    base_url: str
     has_api_key: bool
+    providers: list[str]
+
+
+class SettingsTestOut(BaseModel):
+    ok: bool
+    message: str

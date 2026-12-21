@@ -59,3 +59,6 @@ export const saveSettings = (settings) =>
 
 export const deleteApiKey = () =>
   request("/settings/api-key", { method: "DELETE" });
+
+export const testSettings = () =>
+  request("/settings/test", { method: "POST" });
