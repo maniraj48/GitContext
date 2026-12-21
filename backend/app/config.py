@@ -30,6 +30,9 @@ class Settings:
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
     llm_model: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
+    # Secret used to encrypt users' own LLM API keys at rest. If unset, a
+    # random secret is generated into the data directory on first use.
+    app_secret: str = os.getenv("APP_SECRET", "")
 
     @property
     def db_path(self) -> Path:

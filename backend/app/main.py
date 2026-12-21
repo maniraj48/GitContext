@@ -5,12 +5,14 @@ Docs: http://localhost:8000/docs
 """
 from __future__ import annotations
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db
-from .schemas import ChatRequest, ChatResponse, RepoCreate, RepoOut
-from .services import repo_loader
+from .schemas import (AuthResponse, ChatRequest, ChatResponse, LoginRequest,
+                      RepoCreate, RepoOut, SettingsOut, SettingsUpdate,
+                      SignupRequest, UserOut)
+from .services import auth, repo_loader
 from .services.chat import answer_question
 from .services.indexer import index_repo
 
@@ -33,6 +35,103 @@ def startup() -> None:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+# --- Accounts --------------------------------------------------------------
+
+def _bearer_user(authorization: str | None) -> dict | None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    return db.get_user_by_session(auth.hash_token(authorization[7:].strip()))
+
+
+def current_user(authorization: str | None = Header(default=None)) -> dict:
+    user = _bearer_user(authorization)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Sign in to continue")
+    return user
+
+
+def optional_user(authorization: str | None = Header(default=None)) -> dict | None:
+    return _bearer_user(authorization)
+
+
+def _start_session(user: dict) -> AuthResponse:
+    token = auth.new_session_token()
+    db.create_session(auth.hash_token(token), user["id"], auth.session_expiry())
+    return AuthResponse(token=token, user=UserOut(**user))
+
+
+@app.post("/auth/signup", response_model=AuthResponse, status_code=201)
+def signup(payload: SignupRequest) -> AuthResponse:
+    email = payload.email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    user = db.create_user(payload.name.strip(), email,
+                          auth.hash_password(payload.password))
+    if user is None:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists. Sign in instead.")
+    return _start_session(user)
+
+
+@app.post("/auth/login", response_model=AuthResponse)
+def login(payload: LoginRequest) -> AuthResponse:
+    user = db.get_user_by_email(payload.email.strip().lower())
+    if user is None or not auth.verify_password(payload.password,
+                                                user["password_hash"]):
+        raise HTTPException(status_code=401,
+                            detail="Email or password is incorrect")
+    return _start_session({k: user[k] for k in ("id", "name", "email", "created_at")})
+
+
+@app.post("/auth/logout")
+def logout(authorization: str | None = Header(default=None)) -> dict:
+    if authorization and authorization.lower().startswith("bearer "):
+        db.delete_session(auth.hash_token(authorization[7:].strip()))
+    return {"status": "signed out"}
+
+
+@app.get("/auth/me", response_model=UserOut)
+def me(user: dict = Depends(current_user)) -> dict:
+    return user
+
+
+# --- Per-user LLM settings (bring your own key) ----------------------------
+
+def _settings_out(row: dict | None) -> SettingsOut:
+    if row is None:
+        return SettingsOut(provider="OpenAI-compatible", model="gpt-4o-mini",
+                           base_url="https://api.openai.com/v1",
+                           has_api_key=False)
+    return SettingsOut(provider=row["provider"], model=row["model"],
+                       base_url=row["base_url"],
+                       has_api_key=bool(row["api_key_encrypted"]))
+
+
+@app.get("/settings", response_model=SettingsOut)
+def get_settings(user: dict = Depends(current_user)) -> SettingsOut:
+    return _settings_out(db.get_user_settings(user["id"]))
+
+
+@app.put("/settings", response_model=SettingsOut)
+def update_settings(payload: SettingsUpdate,
+                    user: dict = Depends(current_user)) -> SettingsOut:
+    encrypted = (auth.encrypt_api_key(payload.api_key.strip())
+                 if payload.api_key and payload.api_key.strip() else None)
+    row = db.save_user_settings(
+        user["id"], payload.provider.strip() or "OpenAI-compatible",
+        payload.model.strip() or "gpt-4o-mini",
+        payload.base_url.strip() or "https://api.openai.com/v1", encrypted)
+    return _settings_out(row)
+
+
+@app.delete("/settings/api-key", response_model=SettingsOut)
+def delete_api_key(user: dict = Depends(current_user)) -> SettingsOut:
+    db.clear_user_api_key(user["id"])
+    return _settings_out(db.get_user_settings(user["id"]))
+
 
 
 @app.post("/repos", response_model=RepoOut, status_code=202)
@@ -76,7 +175,8 @@ def sync_repo(repo_id: int, background: BackgroundTasks) -> dict:
 
 
 @app.post("/repos/{repo_id}/chat", response_model=ChatResponse)
-def chat(repo_id: int, payload: ChatRequest) -> ChatResponse:
+def chat(repo_id: int, payload: ChatRequest,
+         user: dict | None = Depends(optional_user)) -> ChatResponse:
     repo = get_repo(repo_id)
     if repo["status"] == "indexing":
         raise HTTPException(status_code=409,
@@ -85,4 +185,12 @@ def chat(repo_id: int, payload: ChatRequest) -> ChatResponse:
         raise HTTPException(
             status_code=409,
             detail=f"Repo is not indexed yet (status: {repo['status']})")
-    return answer_question(repo, payload.question, payload.top_k)
+    llm = None
+    if user is not None:
+        row = db.get_user_settings(user["id"])
+        if row and row["api_key_encrypted"]:
+            key = auth.decrypt_api_key(row["api_key_encrypted"])
+            if key:
+                llm = {"api_key": key, "base_url": row["base_url"],
+                       "model": row["model"]}
+    return answer_question(repo, payload.question, payload.top_k, llm=llm)

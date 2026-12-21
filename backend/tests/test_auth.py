@@ -1,0 +1,30 @@
+import os
+import tempfile
+import unittest
+
+os.environ.setdefault("GITCONTEXT_DATA_DIR", tempfile.mkdtemp())
+os.environ.setdefault("APP_SECRET", "test-secret-for-unit-tests")
+
+from app.services import auth  # noqa: E402
+
+
+class TestAuth(unittest.TestCase):
+    def test_password_roundtrip(self):
+        stored = auth.hash_password("correct horse battery")
+        self.assertTrue(auth.verify_password("correct horse battery", stored))
+        self.assertFalse(auth.verify_password("wrong password", stored))
+        self.assertNotIn("correct horse", stored)
+
+    def test_api_key_encryption_roundtrip(self):
+        encrypted = auth.encrypt_api_key("sk-example-key-123")
+        self.assertNotIn("sk-example-key-123", encrypted)
+        self.assertEqual(auth.decrypt_api_key(encrypted), "sk-example-key-123")
+
+    def test_session_token_hashing(self):
+        token = auth.new_session_token()
+        self.assertNotEqual(auth.hash_token(token), token)
+        self.assertEqual(auth.hash_token(token), auth.hash_token(token))
+
+
+if __name__ == "__main__":
+    unittest.main()

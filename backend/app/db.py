@@ -11,6 +11,27 @@ from datetime import datetime, timezone
 from .config import settings
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    provider TEXT NOT NULL DEFAULT 'OpenAI-compatible',
+    model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
+    base_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
+    api_key_encrypted TEXT,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS repos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     url TEXT NOT NULL UNIQUE,
@@ -41,7 +62,7 @@ def _connect() -> sqlite3.Connection:
 
 def init_db() -> None:
     with _connect() as conn:
-        conn.execute(SCHEMA)
+        conn.executescript(SCHEMA)
 
 
 def create_or_get_repo(url: str, owner: str, name: str, branch: str | None) -> dict:
@@ -76,4 +97,92 @@ def update_repo(repo_id: int, **fields) -> None:
         conn.execute(
             f"UPDATE repos SET {assignments} WHERE id = ?",
             (*fields.values(), repo_id),
+        )
+
+
+# --- Users, sessions, settings -------------------------------------------
+
+def create_user(name: str, email: str, password_hash: str) -> dict | None:
+    """Returns the new user, or None if the email is already registered."""
+    with _connect() as conn:
+        try:
+            cur = conn.execute(
+                "INSERT INTO users (name, email, password_hash, created_at)"
+                " VALUES (?, ?, ?, ?)",
+                (name, email, password_hash, _now()),
+            )
+        except Exception:
+            return None
+        row = conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (cur.lastrowid,),
+        ).fetchone()
+    return dict(row)
+
+
+def get_user_by_email(email: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE email = ?", (email,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def create_session(token_hash: str, user_id: int, expires_at: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            (token_hash, user_id, expires_at, _now()),
+        )
+
+
+def get_user_by_session(token_hash: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT u.id, u.name, u.email, u.created_at FROM sessions s"
+            " JOIN users u ON u.id = s.user_id"
+            " WHERE s.token_hash = ? AND s.expires_at > ?",
+            (token_hash, _now()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_session(token_hash: str) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+def get_user_settings(user_id: int) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM user_settings WHERE user_id = ?", (user_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_user_settings(user_id: int, provider: str, model: str,
+                       base_url: str, api_key_encrypted: str | None) -> dict:
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO user_settings"
+            " (user_id, provider, model, base_url, api_key_encrypted, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(user_id) DO UPDATE SET"
+            " provider = excluded.provider, model = excluded.model,"
+            " base_url = excluded.base_url,"
+            " api_key_encrypted = COALESCE(excluded.api_key_encrypted,"
+            "                              user_settings.api_key_encrypted),"
+            " updated_at = excluded.updated_at",
+            (user_id, provider, model, base_url, api_key_encrypted, _now()),
+        )
+    return get_user_settings(user_id)
+
+
+def clear_user_api_key(user_id: int) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE user_settings SET api_key_encrypted = NULL, updated_at = ?"
+            " WHERE user_id = ?",
+            (_now(), user_id),
         )

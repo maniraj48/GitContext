@@ -1,7 +1,9 @@
 """Grounded chat: retrieve chunks, answer with citations.
 
-If LLM_API_KEY is set, an OpenAI-compatible chat model writes the answer
-from the retrieved chunks only. Otherwise an extractive fallback lists
+If the signed-in user saved their own LLM API key (or a server
+LLM_API_KEY is set), an OpenAI-compatible chat model writes the answer
+from the retrieved chunks only, billed to that key. Otherwise an
+extractive fallback lists
 the most relevant code/commits so the scaffold works with zero keys.
 Every answer carries citations linking to exact GitHub lines/commits.
 """
@@ -39,7 +41,8 @@ def _to_citation(repo: dict, chunk: Chunk) -> Citation:
     )
 
 
-def _llm_answer(question: str, results: list[ScoredChunk]) -> str:
+def _llm_answer(question: str, results: list[ScoredChunk],
+                api_key: str, base_url: str, model: str) -> str:
     context = "\n\n".join(
         f"[{i}] {r.chunk.path} :: {r.chunk.symbol or r.chunk.chunk_type} "
         f"(lines {r.chunk.start_line}-{r.chunk.end_line}"
@@ -48,7 +51,7 @@ def _llm_answer(question: str, results: list[ScoredChunk]) -> str:
         for i, r in enumerate(results, start=1)
     )
     payload = {
-        "model": settings.llm_model,
+        "model": model,
         "messages": [
             {"role": "system", "content":
              "You answer questions about a codebase using ONLY the provided "
@@ -61,10 +64,10 @@ def _llm_answer(question: str, results: list[ScoredChunk]) -> str:
         "temperature": 0.2,
     }
     request = urllib.request.Request(
-        f"{settings.llm_base_url}/chat/completions",
+        f"{base_url.rstrip('/')}/chat/completions",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json",
-                 "Authorization": f"Bearer {settings.llm_api_key}"},
+                 "Authorization": f"Bearer {api_key}"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         data = json.loads(response.read())
@@ -75,8 +78,8 @@ def _extractive_answer(question: str, results: list[ScoredChunk]) -> str:
     if not results:
         return ("I couldn't find anything relevant in the indexed code or "
                 "commit history. Try naming a function, file, or feature.")
-    lines = ["Most relevant places in the codebase (set LLM_API_KEY for "
-             "written answers):", ""]
+    lines = ["Most relevant places in the codebase (add your own LLM API "
+             "key in Settings for written answers):", ""]
     for i, r in enumerate(results, start=1):
         c = r.chunk
         if c.chunk_type == "commit":
@@ -88,15 +91,24 @@ def _extractive_answer(question: str, results: list[ScoredChunk]) -> str:
     return "\n".join(lines)
 
 
-def answer_question(repo: dict, question: str, top_k: int) -> ChatResponse:
+def answer_question(repo: dict, question: str, top_k: int,
+                    llm: dict | None = None) -> ChatResponse:
+    """llm: optional {api_key, base_url, model} from the user's settings.
+    Falls back to the server key, then to extractive answers."""
     embedder = get_embedder()
     store = get_store(embedder.dim)
     results = hybrid_search(store, embedder, repo["id"], question, top_k)
     citations = [_to_citation(repo, r.chunk) for r in results]
-    if settings.llm_api_key and results:
+    api_key = (llm or {}).get("api_key") or settings.llm_api_key
+    if api_key and results:
         try:
-            return ChatResponse(answer=_llm_answer(question, results),
-                                citations=citations, mode="llm")
+            return ChatResponse(
+                answer=_llm_answer(
+                    question, results, api_key,
+                    (llm or {}).get("base_url") or settings.llm_base_url,
+                    (llm or {}).get("model") or settings.llm_model,
+                ),
+                citations=citations, mode="llm")
         except Exception:
             pass  # fall through to extractive rather than failing the chat
     return ChatResponse(answer=_extractive_answer(question, results),

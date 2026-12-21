@@ -22,6 +22,8 @@ A single-page web app used on desktop first: paste repo URL, watch indexing stat
 - Public GitHub repos only; private-repo support is not built yet.
 - Secret files (`.env`), dependencies, lockfiles, and oversized files are never indexed.
 - Answers work without an LLM key (ranked cited locations) and with one (written answers).
+- Users create accounts (name, email, password) and can save their own LLM API key in Settings so written answers are billed to their key; keys are encrypted at rest and never returned to the client.
+- The website has Chat, About, and How to use pages; chat is a chat box with citation chips, no evidence side panel; the page itself does not scroll (chat scrolls internally, scrollbars hidden).
 - Not deployed yet; no live-demo claim until deployment.
 - Incremental sync re-indexes only changed files and new commits.
 - Do not mention the owner's other projects in this codebase, docs, or examples.

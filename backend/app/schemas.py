@@ -44,3 +44,40 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation]
     mode: str  # "llm" | "extractive"
+
+
+class SignupRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserOut
+
+
+class SettingsUpdate(BaseModel):
+    provider: str = "OpenAI-compatible"
+    model: str = "gpt-4o-mini"
+    base_url: str = "https://api.openai.com/v1"
+    # Omit or leave empty to keep the previously saved key.
+    api_key: str | None = None
+
+
+class SettingsOut(BaseModel):
+    provider: str
+    model: str
+    base_url: str
+    has_api_key: bool

@@ -20,20 +20,21 @@ lines, and commits.
    merged with Reciprocal Rank Fusion, so exact function names and error
    strings are found even when the question is phrased differently.
 5. **Answer with citations** — every answer links to the exact GitHub
-   lines (`blob/<sha>/<path>#L10-L42`) or the commit itself. With an
-   `LLM_API_KEY` set, an OpenAI-compatible model writes the answer from
-   the retrieved chunks only; without one, you get a ranked extractive
-   answer with the same citations.
+   lines (`blob/<sha>/<path>#L10-L42`) or the commit itself. Users create
+   an account and add their own LLM API key in Settings, so written
+   answers are billed to their key, not the server's. Without a key, you
+   get a ranked extractive answer with the same citations.
 6. **Incremental sync** — re-indexing compares the stored head SHA with
    the new HEAD and only re-embeds changed files + new commits.
 
 ## Architecture
 
 ```
-frontend/  React (Vite) chat UI: index a repo, poll status, ask, citations
+frontend/  React (Vite): chat box UI, About + How to use pages,
+           account sign-up/login, Settings for your own LLM API key
 backend/   FastAPI
   app/main.py               API routes
-  app/db.py                 SQLite: repos + indexing status
+  app/db.py                 SQLite: repos, users, sessions, settings
   app/services/
     repo_loader.py          clone, file filtering, git log/diff
     chunker.py              AST / declaration / heading chunking
@@ -42,6 +43,7 @@ backend/   FastAPI
     hybrid_search.py        BM25 + vector + RRF fusion
     indexer.py              pipeline + incremental sync
     chat.py                 grounded answers + citations
+    auth.py                 password hashing, sessions, key encryption
 ```
 
 ## Run it (zero setup)
@@ -81,6 +83,13 @@ See `.env.example` for all settings.
 | `GET` | `/repos/{id}/status` | Indexing status + counts |
 | `POST` | `/repos/{id}/sync` | Incremental re-index since last SHA |
 | `POST` | `/repos/{id}/chat` | `{question, top_k}` → answer + citations |
+| `POST` | `/auth/signup` | Create account → session token |
+| `POST` | `/auth/login` | Sign in → session token |
+| `POST` | `/auth/logout` | Invalidate the session token |
+| `GET` | `/auth/me` | Current user (Bearer token) |
+| `GET` | `/settings` | Your LLM provider/model; whether a key is saved |
+| `PUT` | `/settings` | Save provider/model/base URL and your API key (encrypted at rest) |
+| `DELETE` | `/settings/api-key` | Remove your saved API key |
 
 ```bash
 curl -X POST localhost:8000/repos -H 'Content-Type: application/json' \

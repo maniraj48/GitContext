@@ -1,9 +1,19 @@
 const BASE = "/api";
+const TOKEN_KEY = "gitcontext_token";
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const setToken = (token) =>
+  token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY);
 
 async function request(path, options = {}) {
+  const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -25,3 +35,27 @@ export const chat = (id, question) =>
     method: "POST",
     body: JSON.stringify({ question, top_k: 6 }),
   });
+
+export const signup = (name, email, password) =>
+  request("/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ name, email, password }),
+  });
+
+export const login = (email, password) =>
+  request("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+
+export const logout = () => request("/auth/logout", { method: "POST" });
+
+export const me = () => request("/auth/me");
+
+export const getSettings = () => request("/settings");
+
+export const saveSettings = (settings) =>
+  request("/settings", { method: "PUT", body: JSON.stringify(settings) });
+
+export const deleteApiKey = () =>
+  request("/settings/api-key", { method: "DELETE" });
