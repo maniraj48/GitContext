@@ -32,6 +32,29 @@ CREATE TABLE IF NOT EXISTS user_settings (
     api_key_encrypted TEXT,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS user_repos (
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    repo_id INTEGER NOT NULL REFERENCES repos(id),
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, repo_id)
+);
+CREATE TABLE IF NOT EXISTS chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    repo_id INTEGER NOT NULL REFERENCES repos(id),
+    title TEXT NOT NULL DEFAULT 'New chat',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL REFERENCES chats(id),
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    citations_json TEXT NOT NULL DEFAULT '[]',
+    mode TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS repos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     url TEXT NOT NULL UNIQUE,
@@ -186,3 +209,91 @@ def clear_user_api_key(user_id: int) -> None:
             " WHERE user_id = ?",
             (_now(), user_id),
         )
+
+
+# --- Chat history ----------------------------------------------------------
+
+def link_user_repo(user_id: int, repo_id: int) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO user_repos (user_id, repo_id, added_at)"
+            " VALUES (?, ?, ?)", (user_id, repo_id, _now()))
+
+
+def list_user_repos(user_id: int) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT r.* FROM user_repos ur JOIN repos r ON r.id = ur.repo_id"
+            " WHERE ur.user_id = ? ORDER BY ur.added_at DESC",
+            (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def create_chat(user_id: int, repo_id: int) -> dict:
+    link_user_repo(user_id, repo_id)
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO chats (user_id, repo_id, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?)", (user_id, repo_id, _now(), _now()))
+        row = conn.execute("SELECT * FROM chats WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def get_chat(chat_id: int, user_id: int) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM chats WHERE id = ? AND user_id = ?",
+            (chat_id, user_id)).fetchone()
+    return dict(row) if row else None
+
+
+def list_chats(user_id: int, repo_id: int) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM chats WHERE user_id = ? AND repo_id = ?"
+            " ORDER BY updated_at DESC", (user_id, repo_id)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_chat(chat_id: int, user_id: int) -> bool:
+    with _connect() as conn:
+        conn.execute("DELETE FROM messages WHERE chat_id IN"
+                     " (SELECT id FROM chats WHERE id = ? AND user_id = ?)",
+                     (chat_id, user_id))
+        cur = conn.execute("DELETE FROM chats WHERE id = ? AND user_id = ?",
+                           (chat_id, user_id))
+    return cur.rowcount > 0
+
+
+def list_messages(chat_id: int) -> list[dict]:
+    import json as _json
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM messages WHERE chat_id = ? ORDER BY id",
+            (chat_id,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["citations"] = _json.loads(d.pop("citations_json") or "[]")
+        out.append(d)
+    return out
+
+
+def add_message(chat_id: int, role: str, content: str,
+                citations: list | None = None, mode: str | None = None) -> None:
+    import json as _json
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO messages (chat_id, role, content, citations_json,"
+            " mode, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (chat_id, role, content, _json.dumps(citations or []), mode, _now()))
+        # First question becomes the chat title.
+        if role == "user":
+            conn.execute(
+                "UPDATE chats SET title = CASE WHEN title = 'New chat'"
+                " THEN ? ELSE title END, updated_at = ? WHERE id = ?",
+                (content.strip()[:80], _now(), chat_id))
+        else:
+            conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?",
+                         (_now(), chat_id))

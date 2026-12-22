@@ -9,9 +9,11 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db
-from .schemas import (AuthResponse, ChatRequest, ChatResponse, LoginRequest,
+from .schemas import (AuthResponse, ChatCreate, ChatDetailOut, ChatOut,
+                      ChatRequest, ChatResponse, HistoryRepoOut, LoginRequest,
                       RepoCreate, RepoOut, SettingsOut, SettingsTestOut,
-                      SettingsUpdate, SignupRequest, UserOut)
+                      SettingsTestRequest, SettingsUpdate, SignupRequest,
+                      UserOut)
 from .services import auth, providers, repo_loader
 from .services.chat import answer_question
 from .services.indexer import index_repo
@@ -103,11 +105,17 @@ def me(user: dict = Depends(current_user)) -> dict:
 def _settings_out(row: dict | None) -> SettingsOut:
     provider = row["provider"] if row else providers.DEFAULT_PROVIDER
     config = providers.provider_config(provider) or {}
+    key = None
+    if row and row["api_key_encrypted"]:
+        key = auth.decrypt_api_key(row["api_key_encrypted"])
     return SettingsOut(
         provider=provider,
         model=config.get("model", ""),
         has_api_key=bool(row and row["api_key_encrypted"]),
         providers=list(providers.PROVIDERS),
+        api_key=key,
+        provider_models={name: cfg["model"]
+                         for name, cfg in providers.PROVIDERS.items()},
     )
 
 
@@ -140,12 +148,25 @@ def update_settings(payload: SettingsUpdate,
 
 
 @app.post("/settings/test", response_model=SettingsTestOut)
-def test_settings(user: dict = Depends(current_user)) -> SettingsTestOut:
-    """Check whether the saved API key works with its provider."""
+def test_settings(payload: SettingsTestRequest | None = None,
+                  user: dict = Depends(current_user)) -> SettingsTestOut:
+    """Check an API key with its provider.
+
+    With provider + api_key in the body, the typed key is tested before
+    saving and nothing is stored. Without them, the saved key is tested.
+    """
+    if payload and payload.api_key and payload.api_key.strip():
+        provider = payload.provider or providers.DEFAULT_PROVIDER
+        if providers.provider_config(provider) is None:
+            return SettingsTestOut(
+                ok=False,
+                message="Pick one of: " + ", ".join(providers.PROVIDERS))
+        ok, message = providers.test_api_key(provider, payload.api_key.strip())
+        return SettingsTestOut(ok=ok, message=message)
     row = db.get_user_settings(user["id"])
     if not row or not row["api_key_encrypted"]:
         return SettingsTestOut(
-            ok=False, message="Save an API key first, then test it.")
+            ok=False, message="Enter an API key first, then test it.")
     key = auth.decrypt_api_key(row["api_key_encrypted"])
     if not key:
         return SettingsTestOut(
@@ -161,13 +182,16 @@ def delete_api_key(user: dict = Depends(current_user)) -> SettingsOut:
 
 
 @app.post("/repos", response_model=RepoOut, status_code=202)
-def create_repo(payload: RepoCreate, background: BackgroundTasks) -> dict:
+def create_repo(payload: RepoCreate, background: BackgroundTasks,
+                user: dict | None = Depends(optional_user)) -> dict:
     try:
         owner, name = repo_loader.parse_github_url(payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     repo = db.create_or_get_repo(payload.url.rstrip("/"), owner, name,
                                  payload.branch)
+    if user is not None:
+        db.link_user_repo(user["id"], repo["id"])
     if repo["status"] != "indexing":
         background.add_task(index_repo, repo["id"], incremental=False)
     return repo
@@ -200,6 +224,37 @@ def sync_repo(repo_id: int, background: BackgroundTasks) -> dict:
     return repo
 
 
+# --- Chat history (per user, per repo) -------------------------------------
+
+@app.get("/history", response_model=list[HistoryRepoOut])
+def history(user: dict = Depends(current_user)) -> list[dict]:
+    """The user's repositories, each with its chats, newest first."""
+    return [{**repo, "chats": db.list_chats(user["id"], repo["id"])}
+            for repo in db.list_user_repos(user["id"])]
+
+
+@app.post("/chats", response_model=ChatOut, status_code=201)
+def create_chat(payload: ChatCreate,
+                user: dict = Depends(current_user)) -> dict:
+    get_repo(payload.repo_id)
+    return db.create_chat(user["id"], payload.repo_id)
+
+
+@app.get("/chats/{chat_id}", response_model=ChatDetailOut)
+def get_chat(chat_id: int, user: dict = Depends(current_user)) -> dict:
+    chat = db.get_chat(chat_id, user["id"])
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    return {**chat, "messages": db.list_messages(chat_id)}
+
+
+@app.delete("/chats/{chat_id}")
+def delete_chat(chat_id: int, user: dict = Depends(current_user)) -> dict:
+    if not db.delete_chat(chat_id, user["id"]):
+        raise HTTPException(status_code=404, detail="Chat not found")
+    return {"status": "deleted"}
+
+
 @app.post("/repos/{repo_id}/chat", response_model=ChatResponse)
 def chat(repo_id: int, payload: ChatRequest,
          user: dict | None = Depends(optional_user)) -> ChatResponse:
@@ -221,4 +276,17 @@ def chat(repo_id: int, payload: ChatRequest,
                 llm = {"api_key": key, "provider": row["provider"],
                        "base_url": config.get("base_url", row["base_url"]),
                        "model": config.get("model", row["model"])}
-    return answer_question(repo, payload.question, payload.top_k, llm=llm)
+    result = answer_question(repo, payload.question, payload.top_k, llm=llm)
+    if user is not None:
+        chat_row = None
+        if payload.chat_id is not None:
+            chat_row = db.get_chat(payload.chat_id, user["id"])
+            if chat_row is None or chat_row["repo_id"] != repo_id:
+                raise HTTPException(status_code=404, detail="Chat not found")
+        else:
+            chat_row = db.create_chat(user["id"], repo_id)
+        db.add_message(chat_row["id"], "user", payload.question)
+        db.add_message(chat_row["id"], "assistant", result.answer,
+                       [c.model_dump() for c in result.citations], result.mode)
+        result.chat_id = chat_row["id"]
+    return result

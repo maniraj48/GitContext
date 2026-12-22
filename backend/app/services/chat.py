@@ -62,7 +62,8 @@ def _llm_answer(question: str, results: list[ScoredChunk],
              "reason is not recorded in the commit history."},
             {"role": "user", "content": f"Chunks:\n{context}\n\nQuestion: {question}"},
         ],
-        "temperature": 0.2,
+        # No temperature: Gemini 3.x deprecates sampling parameters, and
+        # the other providers are fine without it.
     }
     request = urllib.request.Request(
         f"{base_url.rstrip('/')}/chat/completions",

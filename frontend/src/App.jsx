@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  chat, createRepo, deleteApiKey, getRepoStatus, getSettings, getToken,
-  login, logout, me, saveSettings, setToken, signup, syncRepo,
-  testSettings,
+  chat, createChat, createRepo, deleteApiKey, deleteChat, getChat,
+  getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
+  saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
 
 const SAMPLE_QUESTIONS = [
@@ -111,9 +111,10 @@ function HowToUsePage({ goChat }) {
           and a password. Your account keeps your settings and your API key.
         </li>
         <li>
-          <strong>Add your LLM API key (optional).</strong> Open Settings and
-          paste a key from any OpenAI-compatible provider. Written answers
-          then use your key. Skip this and you still get cited code locations.
+          <strong>Add your LLM API key (optional).</strong> Open Settings,
+          pick your provider, paste your key, and test it before saving.
+          Written answers then use your key. Skip this and you still get
+          cited code locations.
         </li>
         <li>
           <strong>Index a repo.</strong> Paste a public GitHub repo URL and
@@ -131,6 +132,11 @@ function HowToUsePage({ goChat }) {
         <li>
           <strong>Stay current.</strong> Click "Sync latest" to re-index only
           the files and commits that changed since last time.
+        </li>
+        <li>
+          <strong>Find old chats.</strong> Your repositories and chats live
+          in the left panel, grouped per repo. Start a new chat for a repo
+          anytime; each chat stays with its own repository.
         </li>
       </ol>
       <button className="primary" onClick={goChat}>
@@ -244,12 +250,25 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
 
   useEffect(() => {
     if (user) {
-      getSettings().then(setSettings).catch((e) => setError(e.message));
+      getSettings()
+        .then((saved) => {
+          setSettings(saved);
+          // The saved key loads back into the field (masked) instead of
+          // disappearing: providers show a key only once.
+          setApiKey(saved.api_key ?? "");
+        })
+        .catch((e) => setError(e.message));
     }
   }, [user]);
 
   async function save(e) {
     e.preventDefault();
+    if (testResult && !testResult.ok) {
+      const proceed = window.confirm(
+        "This API key failed the test. Save it anyway?"
+      );
+      if (!proceed) return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -259,7 +278,8 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
         api_key: apiKey.trim() || null,
       });
       setSettings(saved);
-      setApiKey("");
+      // Keep the key in the field after saving; it must not disappear.
+      setApiKey(saved.api_key ?? apiKey);
       setMessage("Saved. Written answers will now use your key.");
     } catch (err) {
       setError(err.message);
@@ -272,11 +292,24 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
     setTesting(true);
     setTestResult(null);
     try {
-      setTestResult(await testSettings());
+      // Tests the key currently typed in the field, before saving.
+      setTestResult(
+        await testSettings(settings?.provider, apiKey.trim() || null)
+      );
     } catch (err) {
       setTestResult({ ok: false, message: err.message });
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function copyKey() {
+    if (!apiKey) return;
+    try {
+      await navigator.clipboard.writeText(apiKey);
+      setMessage("API key copied.");
+    } catch {
+      setError("Could not copy. Use Show and copy it manually.");
     }
   }
 
@@ -285,6 +318,8 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
     setError("");
     try {
       setSettings(await deleteApiKey());
+      setApiKey("");
+      setTestResult(null);
       setMessage("API key removed. Answers will list cited code locations.");
     } catch (err) {
       setError(err.message);
@@ -342,16 +377,16 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
               <h3>Your LLM API key</h3>
               <p>
                 Add your own key so answers use your account, not ours.
-                {settings?.has_api_key &&
-                  " A key is saved; paste a new one to replace it."}
+                Test it before saving; it stays visible here after saving.
               </p>
               <label htmlFor="provider">API provider</label>
               <select
                 id="provider"
                 value={settings?.provider ?? "Groq"}
-                onChange={(e) =>
-                  setSettings({ ...settings, provider: e.target.value })
-                }
+                onChange={(e) => {
+                  setSettings({ ...settings, provider: e.target.value });
+                  setTestResult(null);
+                }}
               >
                 {(settings?.providers ?? ["Groq", "Google AI Studio", "OpenRouter", "OpenAI"]).map(
                   (name) => (
@@ -359,9 +394,12 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                   )
                 )}
               </select>
-              {settings?.model && (
+              {settings && (
                 <p className="hint">
-                  Answers will use {settings.model}. No other setup needed.
+                  Answers will use{" "}
+                  {settings.provider_models?.[settings.provider] ??
+                    settings.model}
+                  . No other setup needed.
                 </p>
               )}
               <label htmlFor="api-key">API key</label>
@@ -370,10 +408,11 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                   id="api-key"
                   type={showKey ? "text" : "password"}
                   value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder={
-                    settings?.has_api_key ? "Saved key (hidden)" : "sk-…"
-                  }
+                  onChange={(e) => {
+                    setApiKey(e.target.value);
+                    setTestResult(null);
+                  }}
+                  placeholder="Paste your API key"
                   autoComplete="off"
                 />
                 <button
@@ -383,29 +422,36 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                 >
                   {showKey ? "Hide" : "Show"}
                 </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={copyKey}
+                  disabled={!apiKey}
+                >
+                  Copy
+                </button>
               </div>
+              {testResult && (
+                <p className={testResult.ok ? "success" : "error"} role="status">
+                  {testResult.ok ? "✓ " : "✕ "}
+                  {testResult.message}
+                </p>
+              )}
               {error && <p className="error">{error}</p>}
               {message && <p className="success">{message}</p>}
-              <button className="primary wide" type="submit" disabled={busy || !settings}>
-                Save key
-              </button>
-              {settings?.has_api_key && (
-                <>
-                  <button
-                    type="button"
-                    className="secondary wide"
-                    onClick={testKey}
-                    disabled={testing}
-                  >
-                    {testing ? "Testing…" : "Test API key"}
-                  </button>
-                  {testResult && (
-                    <p className={testResult.ok ? "success" : "error"}>
-                      {testResult.message}
-                    </p>
-                  )}
-                </>
-              )}
+              <div className="key-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={testKey}
+                  disabled={testing || !apiKey.trim()}
+                >
+                  {testing ? "Testing…" : "Test API key"}
+                </button>
+                <button className="primary" type="submit" disabled={busy || !settings}>
+                  Save key
+                </button>
+              </div>
               {settings?.has_api_key && (
                 <button
                   type="button"
@@ -417,14 +463,191 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                 </button>
               )}
               <p className="hint">
-                Your key is stored encrypted and used only for your questions.
-                It is never shown again after saving.
+                Your key is stored encrypted and only visible to you here, so
+                you can view or copy it anytime.
               </p>
             </form>
           </>
         )}
       </aside>
     </div>
+  );
+}
+
+function relativeTime(iso) {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 60000));
+  if (mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}
+
+function HistoryPanel({
+  user, history, activeRepoId, activeChatId, expandedRepoId,
+  onToggleRepo, onNewChat, onSelectChat, onDeleteChat,
+  onAddRepository, onClose, openAuth,
+}) {
+  const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const repos = (history ?? [])
+    .map((repo) => ({
+      ...repo,
+      chats: repo.chats.filter(
+        (c) => !q || c.title.toLowerCase().includes(q)
+      ),
+    }))
+    .filter(
+      (repo) =>
+        !q ||
+        `${repo.owner}/${repo.name}`.toLowerCase().includes(q) ||
+        repo.chats.length > 0
+    );
+
+  return (
+    <aside className="history-panel" aria-label="Repositories and chat history">
+      <button
+        className="panel-collapse"
+        onClick={onClose}
+        aria-label="Close history panel"
+        title="Close panel"
+      >
+        «
+      </button>
+      <div className="panel-search">
+        <span aria-hidden="true">⌕</span>
+        <input
+          ref={searchRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search repos and chats"
+          aria-label="Search repos and chats"
+        />
+        <kbd>Ctrl K</kbd>
+      </div>
+
+      {!user && (
+        <div className="panel-empty">
+          <p>Sign in to see your repositories and chat history here.</p>
+          <button className="primary" onClick={openAuth}>
+            Create account or sign in
+          </button>
+        </div>
+      )}
+
+      {user && (
+        <>
+          <div className="panel-heading">
+            <span>Repositories</span>
+            <span>{history?.length ?? 0}</span>
+          </div>
+          <div className="panel-list">
+            {repos.length === 0 && (
+              <p className="hint panel-empty">
+                {q
+                  ? "No repos or chats match your search."
+                  : "No repositories yet. Add one below."}
+              </p>
+            )}
+            {repos.map((repo) => {
+              const expanded = expandedRepoId === repo.id || Boolean(q);
+              return (
+                <div key={repo.id} className="panel-repo">
+                  <button
+                    className={
+                      repo.id === activeRepoId
+                        ? "repo-row active"
+                        : "repo-row"
+                    }
+                    onClick={() => onToggleRepo(repo)}
+                  >
+                    <span className="repo-icon" aria-hidden="true">▤</span>
+                    <span className="repo-meta">
+                      <strong>{repo.name}</strong>
+                      <span>
+                        {repo.owner} ·{" "}
+                        {repo.status === "ready"
+                          ? `${repo.chunks_indexed} chunks`
+                          : repo.status === "error"
+                            ? "indexing failed"
+                            : "not indexed"}
+                      </span>
+                    </span>
+                    <span
+                      className={
+                        repo.status === "ready"
+                          ? "status-dot ready"
+                          : repo.status === "error"
+                            ? "status-dot error"
+                            : "status-dot"
+                      }
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {expanded && (
+                    <div className="repo-chats">
+                      <button
+                        className="new-chat"
+                        onClick={() => onNewChat(repo)}
+                      >
+                        + New chat
+                      </button>
+                      {repo.chats.map((c) => (
+                        <div
+                          key={c.id}
+                          className={
+                            c.id === activeChatId
+                              ? "chat-row active"
+                              : "chat-row"
+                          }
+                        >
+                          <button
+                            className="chat-open"
+                            onClick={() => onSelectChat(repo, c)}
+                            title={c.title}
+                          >
+                            <span aria-hidden="true">▢</span>
+                            <span className="chat-title">{c.title}</span>
+                            <span className="chat-time">
+                              {relativeTime(c.updated_at)}
+                            </span>
+                          </button>
+                          <button
+                            className="chat-delete"
+                            onClick={() => onDeleteChat(c)}
+                            aria-label={`Delete chat ${c.title}`}
+                            title="Delete chat"
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <button className="add-repo" onClick={onAddRepository}>
+        + Add repository
+      </button>
+    </aside>
   );
 }
 
@@ -440,7 +663,26 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState([]);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [activeChatId, setActiveChatId] = useState(null);
+  const [expandedRepoId, setExpandedRepoId] = useState(null);
   const chatScrollRef = useRef(null);
+  const repoUrlRef = useRef(null);
+
+  async function refreshHistory() {
+    if (!getToken()) return;
+    try {
+      setHistory(await getHistory());
+    } catch {
+      /* panel simply stays as it is */
+    }
+  }
+
+  useEffect(() => {
+    if (user) refreshHistory();
+    else setHistory([]);
+  }, [user]);
 
   useEffect(() => {
     if (getToken()) {
@@ -472,11 +714,83 @@ export default function App() {
     e.preventDefault();
     setError("");
     setMessages([]);
+    setActiveChatId(null);
     try {
-      setRepo(await createRepo(url.trim()));
+      const created = await createRepo(url.trim());
+      setRepo(created);
+      setExpandedRepoId(created.id);
+      refreshHistory();
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  function selectRepo(repoRow) {
+    setRepo(repoRow);
+    setUrl(repoRow.url);
+    setExpandedRepoId(repoRow.id);
+    setActiveChatId(null);
+    setMessages([]);
+    setError("");
+  }
+
+  function toggleRepo(repoRow) {
+    if (expandedRepoId === repoRow.id && repo?.id === repoRow.id) {
+      setExpandedRepoId(null);
+    } else {
+      selectRepo(repoRow);
+    }
+  }
+
+  async function handleNewChat(repoRow) {
+    selectRepo(repoRow);
+    if (!user) return;
+    try {
+      const created = await createChat(repoRow.id);
+      setActiveChatId(created.id);
+      refreshHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleSelectChat(repoRow, chatRow) {
+    setError("");
+    try {
+      const detail = await getChat(chatRow.id);
+      setRepo(repoRow);
+      setUrl(repoRow.url);
+      setExpandedRepoId(repoRow.id);
+      setActiveChatId(detail.id);
+      setMessages(
+        detail.messages.map((m) => ({
+          role: m.role,
+          text: m.content,
+          citations: m.citations,
+          mode: m.mode,
+        }))
+      );
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteChat(chatRow) {
+    try {
+      await deleteChat(chatRow.id);
+      if (activeChatId === chatRow.id) {
+        setActiveChatId(null);
+        setMessages([]);
+      }
+      refreshHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function handleAddRepository() {
+    setUrl("");
+    repoUrlRef.current?.focus();
   }
 
   async function handleAsk(text) {
@@ -486,11 +800,13 @@ export default function App() {
     setBusy(true);
     setMessages((m) => [...m, { role: "user", text: q }]);
     try {
-      const res = await chat(repo.id, q);
+      const res = await chat(repo.id, q, activeChatId);
+      if (res.chat_id) setActiveChatId(res.chat_id);
       setMessages((m) => [
         ...m,
         { role: "assistant", text: res.answer, citations: res.citations, mode: res.mode },
       ]);
+      refreshHistory();
     } catch (err) {
       setMessages((m) => [
         ...m,
@@ -513,6 +829,8 @@ export default function App() {
     setToken(null);
     setUser(null);
     setSettingsOpen(false);
+    setHistory([]);
+    setActiveChatId(null);
   }
 
   const ready = repo?.status === "ready";
@@ -590,6 +908,35 @@ export default function App() {
 
       {page === "chat" && (
         <main className="chat-page">
+          {panelOpen ? (
+            <HistoryPanel
+              user={user}
+              history={history}
+              activeRepoId={repo?.id}
+              activeChatId={activeChatId}
+              expandedRepoId={expandedRepoId}
+              onToggleRepo={toggleRepo}
+              onNewChat={handleNewChat}
+              onSelectChat={handleSelectChat}
+              onDeleteChat={handleDeleteChat}
+              onAddRepository={handleAddRepository}
+              onClose={() => setPanelOpen(false)}
+              openAuth={() => {
+                setAuthMode("signup");
+                setPage("auth");
+              }}
+            />
+          ) : (
+            <button
+              className="panel-edge-tab"
+              onClick={() => setPanelOpen(true)}
+              aria-label="Open history panel"
+              title="Open history panel"
+            >
+              »
+            </button>
+          )}
+          <div className="chat-main">
           <div className="repo-bar">
             <form className="repo-form" onSubmit={handleIndex}>
               <label className="sr-only" htmlFor="repo-url">
@@ -597,6 +944,7 @@ export default function App() {
               </label>
               <input
                 id="repo-url"
+                ref={repoUrlRef}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://github.com/owner/repo"
@@ -739,6 +1087,7 @@ export default function App() {
             Answers are grounded in the indexed repository. Citations link to
             the exact file or commit.
           </p>
+          </div>
         </main>
       )}
 

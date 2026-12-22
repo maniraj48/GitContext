@@ -83,14 +83,18 @@ See `.env.example` for all settings.
 | `GET` | `/repos` | List indexed repos |
 | `GET` | `/repos/{id}/status` | Indexing status + counts |
 | `POST` | `/repos/{id}/sync` | Incremental re-index since last SHA |
-| `POST` | `/repos/{id}/chat` | `{question, top_k}` → answer + citations |
+| `POST` | `/repos/{id}/chat` | `{question, top_k, chat_id?}` → answer + citations; saved to history when signed in |
 | `POST` | `/auth/signup` | Create account → session token |
 | `POST` | `/auth/login` | Sign in → session token |
 | `POST` | `/auth/logout` | Invalidate the session token |
 | `GET` | `/auth/me` | Current user (Bearer token) |
-| `GET` | `/settings` | Your LLM provider/model; whether a key is saved |
+| `GET` | `/settings` | Your LLM provider/model and saved key (owner only, encrypted at rest) |
 | `PUT` | `/settings` | Save provider (Groq, Google AI Studio, OpenRouter, OpenAI) and your API key (encrypted at rest); model is picked per provider |
-| `POST` | `/settings/test` | Check whether your saved API key works |
+| `POST` | `/settings/test` | Test a typed key before saving (`{provider, api_key}`), or the saved key |
+| `GET` | `/history` | Your repositories, each with its chats |
+| `POST` | `/chats` | New chat for a repo (`{repo_id}`) |
+| `GET` | `/chats/{id}` | Open a chat with its messages |
+| `DELETE` | `/chats/{id}` | Delete a chat |
 | `DELETE` | `/settings/api-key` | Remove your saved API key |
 
 ```bash
@@ -111,6 +115,6 @@ cd backend && python -m unittest discover tests -v
 - [ ] Tree-sitter chunking for JS/TS/Java/Go (replace regex + windows)
 - [ ] Code-aware embedding model; reranker after RRF fusion
 - [ ] Private repos via GitHub token; branch picker in the UI
-- [ ] Streaming answers; follow-up questions with chat history
+- [ ] Streaming answers; follow-up questions using chat context
 - [ ] Repo map view: most-referenced files/functions from citations
 - [ ] Deploy: backend + Qdrant on a small VM, frontend on Vercel

@@ -30,11 +30,17 @@ export const getRepoStatus = (id) => request(`/repos/${id}/status`);
 export const syncRepo = (id) =>
   request(`/repos/${id}/sync`, { method: "POST" });
 
-export const chat = (id, question) =>
+export const chat = (id, question, chatId) =>
   request(`/repos/${id}/chat`, {
     method: "POST",
-    body: JSON.stringify({ question, top_k: 6 }),
+    body: JSON.stringify({ question, top_k: 6, chat_id: chatId ?? null }),
   });
+
+export const getHistory = () => request("/history");
+export const createChat = (repoId) =>
+  request("/chats", { method: "POST", body: JSON.stringify({ repo_id: repoId }) });
+export const getChat = (id) => request(`/chats/${id}`);
+export const deleteChat = (id) => request(`/chats/${id}`, { method: "DELETE" });
 
 export const signup = (name, email, password) =>
   request("/auth/signup", {
@@ -60,5 +66,9 @@ export const saveSettings = (settings) =>
 export const deleteApiKey = () =>
   request("/settings/api-key", { method: "DELETE" });
 
-export const testSettings = () =>
-  request("/settings/test", { method: "POST" });
+// Test the typed key before saving, or the saved key when no key is given.
+export const testSettings = (provider, apiKey) =>
+  request("/settings/test", {
+    method: "POST",
+    body: JSON.stringify({ provider: provider ?? null, api_key: apiKey ?? null }),
+  });

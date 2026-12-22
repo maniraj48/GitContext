@@ -27,6 +27,7 @@ class RepoOut(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, examples=["Where is login handled?"])
     top_k: int = Field(default=6, ge=1, le=20)
+    chat_id: int | None = None  # history chat this question belongs to
 
 
 class Citation(BaseModel):
@@ -44,6 +45,7 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation]
     mode: str  # "llm" | "extractive"
+    chat_id: int | None = None
 
 
 class SignupRequest(BaseModel):
@@ -73,6 +75,7 @@ class SettingsUpdate(BaseModel):
     # base URL are decided by the backend per provider.
     provider: str = "Groq"
     api_key: str | None = None
+    provider_models: dict[str, str] = {}
 
 
 class SettingsOut(BaseModel):
@@ -80,8 +83,52 @@ class SettingsOut(BaseModel):
     model: str
     has_api_key: bool
     providers: list[str]
+    # The owner's own saved key, so it stays visible (masked) in Settings
+    # instead of disappearing: providers show a key only once. Only ever
+    # returned to the signed-in owner; stored encrypted at rest.
+    api_key: str | None = None
+    provider_models: dict[str, str] = {}
+
+
+class SettingsTestRequest(BaseModel):
+    # Test a key before saving: send provider + api_key. Both optional;
+    # without them the saved key is tested instead.
+    provider: str | None = None
+    api_key: str | None = None
+    provider_models: dict[str, str] = {}
 
 
 class SettingsTestOut(BaseModel):
     ok: bool
     message: str
+
+
+# --- Chat history (per user, per repo) -------------------------------------
+
+class ChatCreate(BaseModel):
+    repo_id: int
+
+
+class ChatOut(BaseModel):
+    id: int
+    repo_id: int
+    title: str
+    created_at: str
+    updated_at: str
+
+
+class MessageOut(BaseModel):
+    id: int
+    role: str  # "user" | "assistant"
+    content: str
+    citations: list[Citation] = []
+    mode: str | None = None
+    created_at: str
+
+
+class ChatDetailOut(ChatOut):
+    messages: list[MessageOut] = []
+
+
+class HistoryRepoOut(RepoOut):
+    chats: list[ChatOut] = []

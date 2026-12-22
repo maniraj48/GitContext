@@ -352,3 +352,121 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* History panel + chat layout */
+.chat-page { flex-direction: row; gap: 18px; }
+.chat-main {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.history-panel {
+  position: relative; flex-shrink: 0;
+  width: 292px; min-height: 0;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 16px 14px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule); border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(22, 35, 46, 0.08);
+}
+.panel-collapse {
+  position: absolute; top: 6px; right: 10px;
+  padding: 2px 6px; font: inherit; font-size: 1rem;
+  color: var(--ink-soft); background: none; border: none; cursor: pointer;
+}
+.panel-collapse:hover { color: var(--blueprint); }
+.panel-edge-tab {
+  flex-shrink: 0; align-self: flex-start;
+  padding: 10px 7px; font: inherit; font-weight: 700;
+  color: var(--ink-soft); background: var(--paper-raised);
+  border: 1px solid var(--rule); border-radius: 8px; cursor: pointer;
+}
+.panel-edge-tab:hover { color: var(--blueprint); border-color: var(--blueprint); }
+.panel-search {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; margin-top: 14px;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 10px; color: var(--ink-soft);
+}
+.panel-search input {
+  flex: 1; min-width: 0; font: inherit; font-size: 0.95rem;
+  color: var(--ink); background: none; border: none; outline: none;
+}
+.panel-search kbd {
+  padding: 2px 7px; font-family: var(--font-ui); font-size: 0.78rem;
+  background: var(--paper-raised); border: 1px solid var(--rule);
+  border-radius: 6px; color: var(--ink-soft); white-space: nowrap;
+}
+.panel-heading {
+  display: flex; justify-content: space-between;
+  font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink-soft);
+  padding: 0 4px;
+}
+.panel-list {
+  flex: 1; min-height: 0; overflow-y: auto;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.panel-list::-webkit-scrollbar { display: none; }
+.panel-empty { padding: 6px 4px; }
+.repo-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px; font: inherit; text-align: left;
+  background: none; border: none; border-radius: 10px; cursor: pointer;
+}
+.repo-row:hover { background: var(--paper); }
+.repo-row.active { background: var(--bubble); }
+.repo-icon { color: var(--blueprint); font-size: 1.05rem; }
+.repo-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.repo-meta strong {
+  color: var(--ink); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.repo-row.active .repo-meta strong { color: var(--blueprint); }
+.repo-meta span {
+  color: var(--ink-soft); font-size: 0.88rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.repo-chats {
+  margin: 2px 0 10px 22px; padding-left: 14px;
+  border-left: 1px solid var(--rule);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.new-chat {
+  align-self: flex-start; padding: 6px 4px;
+  font: inherit; font-weight: 600; color: var(--blueprint);
+  background: none; border: none; cursor: pointer;
+}
+.chat-row { display: flex; align-items: center; border-radius: 8px; }
+.chat-row:hover { background: var(--paper); }
+.chat-row.active { background: var(--bubble); }
+.chat-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  padding: 8px; font: inherit; font-size: 0.95rem; text-align: left;
+  color: var(--ink); background: none; border: none; cursor: pointer;
+}
+.chat-title {
+  flex: 1; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.chat-time { color: var(--ink-soft); font-size: 0.85rem; }
+.chat-delete {
+  padding: 6px; font-size: 0.85rem; opacity: 0;
+  background: none; border: none; cursor: pointer;
+}
+.chat-row:hover .chat-delete, .chat-delete:focus-visible { opacity: 0.75; }
+.add-repo {
+  flex-shrink: 0; width: 100%; padding: 14px;
+  font: inherit; font-weight: 600; color: #fff;
+  background: var(--ink); border: 1px solid var(--ink);
+  border-radius: 10px; cursor: pointer;
+}
+.add-repo:hover { background: #24384a; }
+.key-actions { display: flex; gap: 10px; margin-top: 16px; }
+.key-actions button { flex: 1; }
+
+@media (max-width: 900px) {
+  .history-panel {
+    position: fixed; left: 12px; top: 76px; bottom: 12px; z-index: 15;
+    width: min(300px, 86vw);
+  }
+}
