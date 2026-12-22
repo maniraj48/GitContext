@@ -4,6 +4,7 @@ import {
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
+import { HISTORY_SRC, LOGO_SRC } from "./assets.js";
 
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
@@ -12,14 +13,11 @@ const SAMPLE_QUESTIONS = [
 ];
 
 function LogoMark() {
-  return (
-    <svg className="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M11 4 H6 a2 2 0 0 0-2 2 v7 l-3 3 3 3 v7 a2 2 0 0 0 2 2 h5" />
-      <path d="M21 4 h5 a2 2 0 0 1 2 2 v7 l3 3 -3 3 v7 a2 2 0 0 1-2 2 h-5" />
-      <circle cx="16" cy="16" r="2.6" className="logo-node" />
-      <path d="M16 8 v5.4 M16 18.6 V24" className="logo-thread" />
-    </svg>
-  );
+  return <img className="logo-mark" src={LOGO_SRC} alt="" aria-hidden="true" />;
+}
+
+function HistoryIcon() {
+  return <img className="history-icon" src={HISTORY_SRC} alt="" aria-hidden="true" />;
 }
 
 // Render answer text with `code` spans and [n] citation markers.
@@ -525,7 +523,7 @@ function HistoryPanel({
         aria-label="Close history panel"
         title="Close panel"
       >
-        «
+        <HistoryIcon />
       </button>
       <div className="panel-search">
         <span aria-hidden="true">⌕</span>
@@ -933,7 +931,7 @@ export default function App() {
               aria-label="Open history panel"
               title="Open history panel"
             >
-              »
+              <HistoryIcon />
             </button>
           )}
           <div className="chat-main">

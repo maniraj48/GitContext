@@ -470,3 +470,16 @@ select:focus-visible {
     width: min(300px, 86vw);
   }
 }
+
+/* Logo + history icon */
+img.logo-mark { width: auto; height: 34px; }
+.assistant-mark {
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+.assistant-mark img.logo-mark { width: 32px; height: auto; }
+.history-icon { width: 22px; height: 22px; display: block; }
+.panel-collapse { padding: 6px; border-radius: 8px; }
+.panel-collapse:hover { background: var(--paper); }
+.panel-edge-tab { padding: 9px; border-radius: 10px; }
