@@ -25,6 +25,7 @@
   - [Installation](#installation)
   - [Configuration](#configuration)
 - [Usage](#-usage)
+- [Deployment](#-deployment)
 - [API Reference](#-api-reference)
 - [Project Structure](#-project-structure)
 - [Security](#-security)
@@ -164,6 +165,34 @@ curl -X POST localhost:8000/repos/1/chat \
   -H 'Content-Type: application/json' \
   -d '{"question": "Where is login handled?"}'
 ```
+
+---
+
+## 🌐 Deployment
+
+The full stack (frontend, backend, Qdrant) runs with Docker Compose:
+
+```bash
+APP_SECRET=$(openssl rand -hex 32) docker compose up --build -d
+# Frontend: http://localhost:8080   Backend API: http://localhost:8000
+```
+
+The frontend is served by nginx, which proxies `/api` to the backend
+(streaming-safe), so no CORS or API-URL configuration is needed in this
+setup. Data persists in Docker volumes (`backend_data`, `qdrant_data`).
+
+Production checklist:
+
+- Set a fixed, long random `APP_SECRET` — saved user API keys cannot be
+  decrypted if it changes.
+- Put HTTPS in front (your host's load balancer, or Caddy/Traefik/Nginx
+  with Let's Encrypt) and point your domain at the frontend port.
+- For better search quality, enable real embeddings:
+  `EMBEDDING_BACKEND=sentence-transformers` (uncomment the dependency in
+  `backend/requirements.txt` first; needs more RAM).
+- Hosting frontend and backend separately (e.g. Vercel + Render)? Build
+  the frontend with `VITE_API_BASE_URL=https://your-backend.example.com`
+  and set `CORS_ORIGINS=https://your-frontend.example.com` on the backend.
 
 ---
 

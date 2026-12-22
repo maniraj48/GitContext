@@ -22,12 +22,51 @@ from .services.indexer import index_repo
 app = FastAPI(title="GitContext", version="0.1.0",
               description="Ask questions about a GitHub repo; answers cite "
                           "exact files, lines, and commits.")
+import os
+import time
+from collections import defaultdict, deque
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+# Comma-separated frontend origins allowed to call the API.
+# Local dev is always allowed; set CORS_ORIGINS in production,
+# e.g. CORS_ORIGINS=https://gitcontext.example.com
+_cors_origins = ["http://localhost:5173"] + [
+    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Simple per-IP rate limit on expensive/abusable endpoints
+# (repo indexing clones code; auth endpoints invite brute force).
+_RATE_LIMITS = {("POST", "/repos"): (10, 3600),
+                ("POST", "/auth/login"): (20, 600),
+                ("POST", "/auth/signup"): (10, 3600)}
+_rate_hits: dict[tuple, deque] = defaultdict(deque)
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    limit = _RATE_LIMITS.get((request.method, request.url.path))
+    if limit is not None:
+        max_hits, window = limit
+        key = (request.client.host if request.client else "unknown",
+               request.method, request.url.path)
+        now = time.time()
+        hits = _rate_hits[key]
+        while hits and hits[0] < now - window:
+            hits.popleft()
+        if len(hits) >= max_hits:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Try again later."})
+        hits.append(now)
+    return await call_next(request)
 
 
 @app.on_event("startup")

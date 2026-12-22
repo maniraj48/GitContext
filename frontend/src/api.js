@@ -1,4 +1,7 @@
-const BASE = "/api";
+// Dev: Vite proxies /api to the backend. Production: set
+// VITE_API_BASE_URL to the backend URL, or serve behind a proxy
+// that forwards /api (see frontend/nginx.conf).
+const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 const TOKEN_KEY = "gitcontext_token";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
