@@ -48,15 +48,18 @@ function ThemeToggle({ theme, onToggle }) {
 }
 
 // Render answer text with `code` spans and [n] citation markers.
+// Some models write footnote daggers (†, ‡) instead of [1], [2];
+// convert those to the same numbered markers.
+const DAGGERS = { "†": "1", "‡": "2", "§": "3", "¶": "4" };
 function AnswerText({ text }) {
-  const parts = text.split(/(\[\d+\]|`[^`]+`)/g);
+  const parts = text.split(/(\[\d+\]|`[^`]+`|[†‡§¶])/g);
   return (
     <div className="answer">
       {parts.map((part, i) => {
-        if (/^\[\d+\]$/.test(part)) {
+        if (/^\[\d+\]$/.test(part) || DAGGERS[part]) {
           return (
             <sup key={i} className="cite-marker">
-              {part.slice(1, -1)}
+              {DAGGERS[part] ?? part.slice(1, -1)}
             </sup>
           );
         }
