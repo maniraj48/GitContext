@@ -525,7 +525,7 @@ img.logo-mark { width: auto; height: 24px; }
 :root[data-theme="dark"] .brand img.logo-mark {
   background: #ffffff;
   border-radius: 8px;
-  padding: 0px 0px;
+  padding: 2px 4px;
 }
 :root[data-theme="dark"] .add-repo {
   background: var(--paper-raised);
@@ -625,16 +625,6 @@ img.logo-mark { width: auto; height: 24px; }
   to { opacity: 1; transform: none; }
 }
 
-/* Chat area scrollbar */
-.chat-scroll {
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #a2c4d8 transparent;
-}
-.chat-scroll::-webkit-scrollbar { width: 10px; }
-.chat-scroll::-webkit-scrollbar-track { background: transparent; }
-.chat-scroll::-webkit-scrollbar-thumb {
-  background: #99defb;
-  border-radius: 999px;
-}
-.chat-scroll::-webkit-scrollbar-thumb:hover { background: #b4d8e3; }
+/* Guest panel buttons: same width, aligned */
+.panel-empty { padding: 6px 0; }
+.panel-empty button { width: 100%; }

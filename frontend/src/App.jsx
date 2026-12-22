@@ -916,6 +916,12 @@ export default function App() {
     setSettingsOpen(false);
     setHistory([]);
     setActiveChatId(null);
+    // Nothing from the signed-in session stays on screen after logout.
+    setMessages([]);
+    setRepo(null);
+    setRepoUrl("");
+    setExpandedRepoId(null);
+    setError("");
   }
 
   const ready = repo?.status === "ready";
