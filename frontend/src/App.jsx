@@ -4,7 +4,7 @@ import {
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
-import { HISTORY_SRC, LOGO_SRC } from "./assets.js";
+import { LOGO_SRC } from "./assets.js";
 
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
@@ -16,8 +16,35 @@ function LogoMark() {
   return <img className="logo-mark" src={LOGO_SRC} alt="" aria-hidden="true" />;
 }
 
-function HistoryIcon() {
-  return <img className="history-icon" src={HISTORY_SRC} alt="" aria-hidden="true" />;
+function HistoryIcon(props) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" {...props}>
+      <path fill="currentColor" d="M17 3.3C13.1 1.1 8.3 1.8 5.1 4.8V3c0-.6-.4-1-1-1s-1 .4-1 1v4.5c0 .6.4 1 1 1h4.5c.6 0 1-.4 1-1s-.4-1-1-1H6.2C7.7 4.9 9.8 4 12 4c4.4 0 8 3.6 8 8s-3.6 8-8 8s-8-3.6-8-8c0-.6-.4-1-1-1s-1 .4-1 1c0 5.5 4.5 10 10 10c3.6 0 6.9-1.9 8.7-5c2.7-4.8 1.1-10.9-3.7-13.7M12 8c-.6 0-1 .4-1 1v3c0 .6.4 1 1 1h2c.6 0 1-.4 1-1s-.4-1-1-1h-1V9c0-.6-.4-1-1-1"/>
+    </svg>
+  );
+}
+
+function ThemeToggle({ theme, onToggle }) {
+  const dark = theme === "dark";
+  return (
+    <button
+      className="theme-toggle"
+      onClick={onToggle}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+    >
+      {dark ? (
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          <path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      )}
+    </button>
+  );
 }
 
 // Render answer text with `code` spans and [n] citation markers.
@@ -526,7 +553,7 @@ function HistoryPanel({
         aria-label="Close history panel"
         title="Close panel"
       >
-        <HistoryIcon />
+        <HistoryIcon className="history-icon" />
       </button>
       <div className="panel-search">
         <span aria-hidden="true">⌕</span>
@@ -657,6 +684,18 @@ export default function App() {
   const [authMode, setAuthMode] = useState("signup");
   const [user, setUser] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState(
+    () =>
+      localStorage.getItem("gitcontext_theme") ||
+      (window.matchMedia?.("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light")
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("gitcontext_theme", theme);
+  }, [theme]);
 
   const [url, setUrl] = useState("");
   const [repo, setRepo] = useState(null);
@@ -859,6 +898,10 @@ export default function App() {
           ))}
         </nav>
         <div className="top-actions">
+          <ThemeToggle
+            theme={theme}
+            onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
+          />
           <button className="secondary" onClick={() => setSettingsOpen(true)}>
             Settings
           </button>
@@ -934,7 +977,7 @@ export default function App() {
               aria-label="Open history panel"
               title="Open history panel"
             >
-              <HistoryIcon />
+              <HistoryIcon className="history-icon" />
             </button>
           )}
           <div className="chat-main">
