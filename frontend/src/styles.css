@@ -58,13 +58,25 @@ body {
 }
 
 /* Hidden scrollbars everywhere; scrolling still works. */
-.chat-scroll, .page-scroll, .drawer {
+.page-scroll, .drawer {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-.chat-scroll::-webkit-scrollbar,
 .page-scroll::-webkit-scrollbar,
 .drawer::-webkit-scrollbar { display: none; }
+
+/* Chat area scrollbar, shadcn ScrollArea style */
+.chat-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.chat-scroll::-webkit-scrollbar { width: 8px; }
+.chat-scroll::-webkit-scrollbar-track { background: transparent; }
+.chat-scroll::-webkit-scrollbar-thumb {
+  background: var(--rule); border-radius: 999px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+.chat-scroll::-webkit-scrollbar-thumb:hover { background: var(--ink-soft); }
 
 /* Top bar */
 .topbar {
