@@ -41,6 +41,8 @@ export const createChat = (repoId) =>
   request("/chats", { method: "POST", body: JSON.stringify({ repo_id: repoId }) });
 export const getChat = (id) => request(`/chats/${id}`);
 export const deleteChat = (id) => request(`/chats/${id}`, { method: "DELETE" });
+export const deleteHistoryRepo = (repoId) =>
+  request(`/history/repos/${repoId}`, { method: "DELETE" });
 
 export const signup = (name, email, password) =>
   request("/auth/signup", {

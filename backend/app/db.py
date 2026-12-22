@@ -309,3 +309,21 @@ def add_message(chat_id: int, role: str, content: str,
         else:
             conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?",
                          (_now(), chat_id))
+
+
+def remove_user_repo(user_id: int, repo_id: int) -> bool:
+    """Remove a repo from the user's history panel, with their chats
+    for it. The indexed repo itself stays for other users/guests."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM user_repos WHERE user_id = ? AND repo_id = ?",
+            (user_id, repo_id))
+        if cur.rowcount == 0:
+            return False
+        conn.execute(
+            "DELETE FROM messages WHERE chat_id IN "
+            "(SELECT id FROM chats WHERE user_id = ? AND repo_id = ?)",
+            (user_id, repo_id))
+        conn.execute("DELETE FROM chats WHERE user_id = ? AND repo_id = ?",
+                     (user_id, repo_id))
+        return True

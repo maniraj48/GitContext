@@ -255,6 +255,15 @@ def delete_chat(chat_id: int, user: dict = Depends(current_user)) -> dict:
     return {"status": "deleted"}
 
 
+@app.delete("/history/repos/{repo_id}")
+def remove_repo_from_history(repo_id: int,
+                             user: dict = Depends(current_user)) -> dict:
+    if not db.remove_user_repo(user["id"], repo_id):
+        raise HTTPException(status_code=404,
+                            detail="Repo not in your history")
+    return {"status": "removed"}
+
+
 @app.post("/repos/{repo_id}/chat", response_model=ChatResponse)
 def chat(repo_id: int, payload: ChatRequest,
          user: dict | None = Depends(optional_user)) -> ChatResponse:

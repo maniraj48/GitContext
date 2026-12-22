@@ -628,3 +628,14 @@ img.logo-mark { width: auto; height: 24px; }
 /* Guest panel buttons: same width, aligned */
 .panel-empty { padding: 6px 0; }
 .panel-empty button { width: 100%; }
+
+/* Remove repo from history panel */
+.repo-row-wrap { position: relative; display: flex; align-items: center; }
+.repo-row-wrap .repo-row { flex: 1; min-width: 0; }
+.repo-delete {
+  position: absolute; right: 26px; display: inline-flex; padding: 6px;
+  color: var(--ink-soft); background: none; border: none; cursor: pointer;
+  opacity: 0;
+}
+.panel-repo:hover .repo-delete, .repo-delete:focus-visible { opacity: 0.85; }
+.repo-delete:hover { color: var(--pencil); }

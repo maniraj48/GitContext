@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  chat, createChat, createRepo, deleteApiKey, deleteChat, getChat,
+  chat, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
@@ -550,7 +550,7 @@ function relativeTime(iso) {
 
 function HistoryPanel({
   user, history, activeRepoId, activeChatId, expandedRepoId,
-  onToggleRepo, onNewChat, onSelectChat, onDeleteChat,
+  onToggleRepo, onNewChat, onSelectChat, onDeleteChat, onDeleteRepo,
   onAddRepository, onClose, openAuth,
 }) {
   const [query, setQuery] = useState("");
@@ -631,6 +631,7 @@ function HistoryPanel({
               const expanded = expandedRepoId === repo.id || Boolean(q);
               return (
                 <div key={repo.id} className="panel-repo">
+                  <div className="repo-row-wrap">
                   <button
                     className={
                       repo.id === activeRepoId
@@ -662,6 +663,15 @@ function HistoryPanel({
                       aria-hidden="true"
                     />
                   </button>
+                  <button
+                    className="repo-delete"
+                    onClick={() => onDeleteRepo(repo)}
+                    aria-label={`Remove ${repo.name} from history`}
+                    title="Remove repo and its chats"
+                  >
+                    <TrashIcon />
+                  </button>
+                  </div>
                   {expanded && (
                     <div className="repo-chats">
                       <button
@@ -859,6 +869,23 @@ export default function App() {
     }
   }
 
+  async function handleDeleteRepo(repoRow) {
+    try {
+      await deleteHistoryRepo(repoRow.id);
+      if (repo?.id === repoRow.id) {
+        setRepo(null);
+        setRepoUrl("");
+        setMessages([]);
+        setActiveChatId(null);
+      }
+      if (expandedRepoId === repoRow.id) setExpandedRepoId(null);
+      showToast("Repository removed");
+      refreshHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function handleDeleteChat(chatRow) {
     try {
       await deleteChat(chatRow.id);
@@ -1014,6 +1041,7 @@ export default function App() {
               onNewChat={handleNewChat}
               onSelectChat={handleSelectChat}
               onDeleteChat={handleDeleteChat}
+              onDeleteRepo={handleDeleteRepo}
               onAddRepository={handleAddRepository}
               onClose={() => setPanelOpen(false)}
               openAuth={() => {
