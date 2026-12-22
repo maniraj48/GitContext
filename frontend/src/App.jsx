@@ -4,7 +4,7 @@ import {
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
-import { HISTORY_SRC, LOGO_SRC } from "./assets.js";
+import { LOGO_SRC } from "./assets.js";
 
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
@@ -17,7 +17,13 @@ function LogoMark() {
 }
 
 function HistoryIcon() {
-  return <img className="history-icon" src={HISTORY_SRC} alt="" aria-hidden="true" />;
+  return (
+    <svg className="history-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
 }
 
 // Render answer text with `code` spans and [n] citation markers.
@@ -383,7 +389,9 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                 value={settings?.provider ?? "Groq"}
                 onChange={(e) => {
                   setSettings({ ...settings, provider: e.target.value });
+                  setApiKey("");
                   setTestResult(null);
+                  setError("");
                 }}
               >
                 {(settings?.providers ?? ["Groq", "Google AI Studio", "OpenRouter", "OpenAI"]).map(

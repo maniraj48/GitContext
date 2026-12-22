@@ -45,6 +45,7 @@ def test_api_key(provider: str, api_key: str) -> tuple[bool, str]:
     config = provider_config(provider)
     if config is None:
         return False, f"Unknown provider: {provider}"
+    api_key = api_key.strip().strip('"\'')
     request = urllib.request.Request(
         f"{config['base_url']}/models",
         headers={"Authorization": f"Bearer {api_key}"},
@@ -57,14 +58,22 @@ def test_api_key(provider: str, api_key: str) -> tuple[bool, str]:
         detail = ""
         try:
             body = json.loads(exc.read() or b"{}")
-            detail = (body.get("error") or {}).get("message", "") or body.get("message", "")
+            error = body.get("error") or {}
+            detail = (error.get("message", "") if isinstance(error, dict) else str(error))
+            detail = detail or body.get("message", "") or body.get("detail", "")
         except Exception:
             pass
         suffix = f" Provider said: {detail}" if detail else ""
         if exc.code in (401, 403):
-            return False, (f"{provider} rejected this API key. Make sure you "
-                           f"pasted the full key for {provider}, with no extra "
-                           f"spaces.{suffix}")
+            return False, (f"{provider} rejected this API key."
+                           f"{suffix} Check that the key is active and belongs "
+                           f"to the selected {provider} account.")
         return False, f"{provider} returned an error ({exc.code}).{suffix}"
-    except Exception:
-        return False, f"Could not reach {provider}. Check your connection and try again."
+    except urllib.error.URLError as exc:
+        reason = str(getattr(exc, "reason", "")).strip()
+        detail = f" ({reason})" if reason else ""
+        return False, f"Could not reach {provider}{detail}. Check your connection and try again."
+    except TimeoutError:
+        return False, f"{provider} timed out while checking the key. Try again."
+    except Exception as exc:
+        return False, f"Could not reach {provider}: {exc}"

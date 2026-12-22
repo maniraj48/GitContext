@@ -1,6 +1,9 @@
 import os
 import tempfile
 import unittest
+import json
+import urllib.error
+from unittest.mock import patch
 
 os.environ.setdefault("GITCONTEXT_DATA_DIR", tempfile.mkdtemp())
 os.environ.setdefault("APP_SECRET", "test-secret-for-unit-tests")
@@ -46,3 +49,27 @@ class TestProviders(unittest.TestCase):
         self.assertIsNone(providers.provider_config("Nope"))
         ok, _ = providers.test_api_key("Nope", "sk-x")
         self.assertFalse(ok)
+
+    @patch("urllib.request.urlopen", side_effect=TimeoutError())
+    def test_provider_timeout_is_explained(self, _urlopen):
+        from app.services import providers
+
+        ok, message = providers.test_api_key("OpenAI", "sk-test")
+        self.assertFalse(ok)
+        self.assertIn("timed out", message)
+
+    @patch("urllib.request.urlopen")
+    def test_provider_auth_error_includes_provider_reason(self, urlopen):
+        from app.services import providers
+
+        response = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/models", 401, "Unauthorized", {},
+            None
+        )
+        response.read = lambda: json.dumps({
+            "error": {"message": "invalid_api_key"}
+        }).encode()
+        urlopen.side_effect = response
+        ok, message = providers.test_api_key("Groq", "  'gsk-test'  ")
+        self.assertFalse(ok)
+        self.assertIn("invalid_api_key", message)
