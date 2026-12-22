@@ -1,93 +1,136 @@
+<div align="center">
+
 # GitContext
 
-**Chat with any GitHub codebase.** Ask questions such as *"Where is login
-handled?"* or *"Why was this function changed?"* and get answers grounded in
-the repository's code and commit history, with citations that link to the
-exact files, lines, and commits.
+**Chat with any GitHub codebase — answers grounded in code and commit history, with citations to the exact files, lines, and commits.**
 
-## Features
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/maniraj48/GitContext/pulls)
 
-- **Code-aware indexing** — Python files are split by AST into functions,
-  classes, and methods; JavaScript/TypeScript by declaration; Markdown by
-  heading. Commit messages, changed files, and diff excerpts are indexed as
-  their own chunks, so questions about *why* code changed are answerable.
-- **Hybrid search** — semantic vector search combined with BM25 keyword
-  search, merged with Reciprocal Rank Fusion. Exact function names and error
-  messages are found even when the question is phrased differently.
-- **Cited, streaming answers** — every answer references its sources with
-  links to the exact GitHub lines or commit. Written answers stream word by
-  word; hovering a citation previews the code snippet.
-- **Bring your own LLM key** — create an account and save your own API key
-  from Groq, Google AI Studio, OpenRouter, or OpenAI. Keys are encrypted at
-  rest, can be tested before saving, and answers are billed to your key.
-  Without a key, GitContext returns ranked code/commit locations with the
-  same citations.
-- **Chat history per repository** — signed-in users get a repositories
-  panel with chats grouped by repo, search (Ctrl/Cmd + K), and the ability
-  to delete chats or remove repositories.
-- **Incremental sync** — re-indexing compares the stored head SHA with the
-  new HEAD and only re-embeds changed files and new commits.
-- **Safe indexing** — secrets (`.env`), dependency folders
-  (`node_modules`), lockfiles, binaries, and oversized files are never
-  indexed.
-- **Light and dark mode** — including a true-black dark theme; your choice
-  is remembered.
+[Documentation](#getting-started) • [Report Bug](https://github.com/maniraj48/GitContext/issues) • [Request Feature](https://github.com/maniraj48/GitContext/issues)
 
-## Tech Stack
+</div>
 
-| Layer | Technology |
-|---|---|
-| Frontend | React, Vite |
-| Backend | Python, FastAPI |
-| Database | SQLite |
-| Vector store | In-memory/JSON (development) or Qdrant |
-| Embeddings | Hashing embedder (development) or Sentence-Transformers |
-| LLM providers | Groq, Google AI Studio, OpenRouter, OpenAI (OpenAI-compatible APIs) |
+---
 
-## How It Works
+## 📖 Table of Contents
+- [About the Project](#-about-the-project)
+- [Key Features](#key-features)
+- [Tech Stack](#️-tech-stack)
+- [Getting Started](#-getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Installation](#installation)
+  - [Configuration](#configuration)
+- [Usage](#-usage)
+- [API Reference](#-api-reference)
+- [Project Structure](#-project-structure)
+- [Security](#-security)
+- [Running Tests](#-running-tests)
+- [Contributing](#-contributing)
+- [License](#-license)
 
-1. **Load** — the public repository is cloned, including its commit history.
-2. **Chunk** — files are split by meaning (function/class/section), and each
-   commit becomes a chunk.
-3. **Embed and store** — chunks are embedded into the vector store.
-4. **Retrieve** — hybrid search ranks the most relevant code and commit
-   chunks for the question.
-5. **Answer** — the selected LLM writes an answer using only the retrieved
-   chunks, citing sources inline as `[1]`, `[2]`, and so on. Without a key,
-   the ranked locations are returned directly.
+---
 
-## Getting Started
+## 🎯 About the Project
+
+Understanding an unfamiliar codebase usually means grepping through files and
+reading commit history by hand. GitContext lets you ask questions in plain
+language — *"Where is login handled?"*, *"Why was this function changed?"* —
+and answers from the repository itself, citing the exact files, lines, and
+commits behind every claim.
+
+The core design is retrieval quality: code is chunked by meaning
+(functions, classes, sections) rather than fixed size, commit history is
+indexed alongside code, and hybrid semantic + keyword search finds both
+concepts and exact identifiers. Users bring their own LLM API key, so
+written answers are billed to their key, not the server's.
+
+### Key Features
+* **Code-aware indexing:** Python split by AST into functions/classes/methods, JavaScript/TypeScript by declaration, Markdown by heading; each commit (message, files, diff excerpt) becomes its own chunk.
+* **Hybrid search:** Semantic vector search combined with BM25 keyword search, merged with Reciprocal Rank Fusion — exact function names and error messages are found even when the question is phrased differently.
+* **Cited, streaming answers:** Written answers stream word by word with inline citation markers linking to exact GitHub lines or commits; hovering a citation previews the code snippet.
+* **Bring your own LLM key:** Accounts with API keys from Groq, Google AI Studio, OpenRouter, or OpenAI — encrypted at rest, testable before saving. Without a key, ranked code/commit locations are returned with the same citations.
+* **Chat history per repository:** Repositories panel with chats grouped by repo, search (Ctrl/Cmd + K), delete chats, and remove repositories.
+* **Incremental sync:** Re-indexing only re-embeds changed files and new commits, based on the stored head SHA.
+* **Safe indexing:** Secrets (`.env`), dependency folders, lockfiles, binaries, and oversized files are never indexed.
+* **Light and dark mode:** Including a true-black dark theme; your choice is remembered.
+
+---
+
+## 🛠️ Tech Stack
+
+| Category | Technologies |
+| :--- | :--- |
+| **Language** | Python, JavaScript |
+| **Framework** | FastAPI (backend), React + Vite (frontend) |
+| **Database** | SQLite |
+| **Vector Store** | In-memory/JSON (development), Qdrant (production) |
+| **Embeddings** | Hashing embedder (development), Sentence-Transformers |
+| **LLM Providers** | Groq, Google AI Studio, OpenRouter, OpenAI |
+| **Infrastructure** | Docker Compose |
+
+---
+
+## 🚀 Getting Started
+
+Follow these steps to set up a local development environment.
 
 ### Prerequisites
+Ensure you have the following installed on your machine:
+* **Python** (`3.11` or higher)
+* **Node.js** (`18` or higher)
+* **Docker** & **Docker Compose** (optional, for Qdrant)
 
-- Python 3.11+
-- Node.js 18+
+### Installation
 
-### Backend
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/maniraj48/GitContext.git
+   cd GitContext
+   ```
 
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload    # http://localhost:8000
-```
+2. **Start the backend:**
+   ```bash
+   cd backend
+   python -m venv .venv
+   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload    # http://localhost:8000
+   ```
+
+3. **Start the frontend** (in a second terminal):
+   ```bash
+   cd frontend
+   npm install
+   npm run dev                      # http://localhost:5173
+   ```
+
+4. **Set up environment variables** (optional — defaults run with zero external services):
+   ```bash
+   cp .env.example .env
+   ```
 
 API documentation is available at http://localhost:8000/docs.
 
-### Frontend
+### Configuration
 
-```bash
-cd frontend
-npm install
-npm run dev                      # http://localhost:5173
-```
+| Variable | Description | Required | Default |
+| :--- | :--- | :---: | :--- |
+| `VECTOR_BACKEND` | Vector store: `memory` or `qdrant` | No | `memory` |
+| `QDRANT_URL` | Qdrant server URL | No | `http://localhost:6333` |
+| `EMBEDDING_BACKEND` | Embeddings: `hashing` or `sentence-transformers` | No | `hashing` |
+| `EMBEDDING_MODEL` | Sentence-Transformers model name | No | `sentence-transformers/all-MiniLM-L6-v2` |
+| `LLM_API_KEY` | Optional server-side LLM key (users can add their own in Settings) | No | — |
+| `LLM_BASE_URL` | OpenAI-compatible API base URL | No | `https://api.openai.com/v1` |
+| `LLM_MODEL` | Default LLM model | No | `gpt-4o-mini` |
+| `APP_SECRET` | Secret for encrypting users' saved API keys; set a long random value in production | No | Generated into the data directory |
+| `MAX_FILE_BYTES` | Largest file size indexed | No | `307200` |
+| `MAX_COMMITS` | Maximum commits indexed per repository | No | `200` |
 
-Open the frontend, paste a public GitHub repository URL, wait for indexing
-to finish, and start asking questions. Create an account and add your LLM
-API key in **Settings** for written answers.
-
-### Production-style setup (Qdrant + real embeddings)
+For a production-style setup with Qdrant and real embeddings:
 
 ```bash
 # In backend/requirements.txt, uncomment sentence-transformers and qdrant-client
@@ -98,14 +141,36 @@ EMBEDDING_BACKEND=sentence-transformers \
 uvicorn app.main:app --reload
 ```
 
-See [`.env.example`](.env.example) for all configuration options, including
-`APP_SECRET` (used to encrypt saved API keys) and an optional server-side
-`LLM_API_KEY`.
+---
 
-## API Reference
+## 💻 Usage
+
+1. Open http://localhost:5173 and paste a public GitHub repository URL.
+2. Wait for indexing to finish (progress is shown while it runs).
+3. Create an account and add your LLM API key in **Settings** — test it before saving.
+4. Ask questions about the codebase and check the citations under each answer.
+5. Use **Sync latest** after new commits are pushed to re-index only what changed.
+
+### API Usage
+
+```bash
+# Index a repository
+curl -X POST localhost:8000/repos \
+  -H 'Content-Type: application/json' \
+  -d '{"url": "https://github.com/owner/example-repo"}'
+
+# Ask a question
+curl -X POST localhost:8000/repos/1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "Where is login handled?"}'
+```
+
+---
+
+## 📚 API Reference
 
 | Method | Route | Description |
-|---|---|---|
+| :--- | :--- | :--- |
 | `GET` | `/health` | Service health check |
 | `POST` | `/auth/signup` | Create an account, returns a session token |
 | `POST` | `/auth/login` | Sign in, returns a session token |
@@ -128,19 +193,9 @@ See [`.env.example`](.env.example) for all configuration options, including
 | `GET` | `/chats/{id}` | Open a chat with its messages |
 | `DELETE` | `/chats/{id}` | Delete a chat |
 
-Example:
+---
 
-```bash
-curl -X POST localhost:8000/repos \
-  -H 'Content-Type: application/json' \
-  -d '{"url": "https://github.com/owner/example-repo"}'
-
-curl -X POST localhost:8000/repos/1/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"question": "Where is login handled?"}'
-```
-
-## Project Structure
+## 🗂️ Project Structure
 
 ```
 frontend/                  React (Vite) chat UI, About and How to use pages,
@@ -165,33 +220,49 @@ backend/
 docker-compose.yml         Backend + Qdrant
 ```
 
-## Security
+---
 
-- Passwords are hashed with PBKDF2-HMAC-SHA256 and a random salt.
-- Session tokens are stored only as SHA-256 hashes.
-- User API keys are encrypted at rest (Fernet) and returned only to the
-  signed-in owner.
-- Secret files, dependency folders, and oversized files are excluded from
-  indexing.
-- Currently, only **public** repositories are supported.
+## 🔒 Security
 
-## Tests
+* Passwords are hashed with PBKDF2-HMAC-SHA256 and a random salt.
+* Session tokens are stored only as SHA-256 hashes.
+* User API keys are encrypted at rest (Fernet) and returned only to the signed-in owner.
+* Secret files, dependency folders, and oversized files are excluded from indexing.
+* Currently, only **public** repositories are supported.
+
+---
+
+## 🧪 Running Tests
+
+Run the automated test suite to verify everything works as expected:
 
 ```bash
 cd backend
 python -m unittest discover tests -v
 ```
 
-## Roadmap
+---
 
-- [ ] Tree-sitter chunking for JavaScript/TypeScript/Java/Go
-- [ ] Code-aware embedding model and reranker after RRF fusion
-- [ ] Private repository support via GitHub token
-- [ ] Branch picker in the UI
-- [ ] Follow-up questions using chat context
-- [ ] Repository map view based on citation references
-- [ ] Public deployment with a live demo
+## 🤝 Contributing
 
-## Author
+Contributions make the open-source community an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
 
-Built by [Maniraj Kyatham](https://github.com/maniraj48).
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+
+---
+
+<div align="center">
+
+Built by [Maniraj Kyatham](https://github.com/maniraj48)
+
+</div>
