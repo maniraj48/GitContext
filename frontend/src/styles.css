@@ -475,13 +475,13 @@ select:focus-visible {
 }
 
 /* Logo + history icon */
-img.logo-mark { width: auto; height: 26px; }
+img.logo-mark { width: auto; height: 24px; }
 .assistant-mark {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   overflow: hidden;
 }
-.assistant-mark img.logo-mark { width: 26px; height: auto; }
+.assistant-mark img.logo-mark { width: 24px; height: auto; }
 .history-icon { width: 22px; height: 22px; display: block; }
 .panel-collapse { padding: 6px; border-radius: 8px; }
 .panel-collapse:hover { background: var(--paper); }
@@ -513,7 +513,7 @@ img.logo-mark { width: auto; height: 26px; }
 :root[data-theme="dark"] .brand img.logo-mark {
   background: #ffffff;
   border-radius: 8px;
-  padding: 3px 5px;
+  padding: 2px 4px;
 }
 :root[data-theme="dark"] .add-repo {
   background: var(--paper-raised);
