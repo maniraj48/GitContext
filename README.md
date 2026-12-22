@@ -115,6 +115,6 @@ cd backend && python -m unittest discover tests -v
 - [ ] Tree-sitter chunking for JS/TS/Java/Go (replace regex + windows)
 - [ ] Code-aware embedding model; reranker after RRF fusion
 - [ ] Private repos via GitHub token; branch picker in the UI
-- [ ] Streaming answers; follow-up questions using chat context
+- [ ] Follow-up questions using chat context
 - [ ] Repo map view: most-referenced files/functions from citations
 - [ ] Deploy: backend + Qdrant on a small VM, frontend on Vercel

@@ -74,3 +74,36 @@ export const testSettings = (provider, apiKey) =>
     method: "POST",
     body: JSON.stringify({ provider: provider ?? null, api_key: apiKey ?? null }),
   });
+
+// Streaming chat: calls onEvent for each server-sent event
+// ({type:"meta"|"token"|"done", ...}) as the answer arrives.
+export async function chatStream(id, question, chatId, onEvent) {
+  const token = getToken();
+  const res = await fetch(`${BASE}/repos/${id}/chat/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ question, top_k: 6, chat_id: chatId ?? null }),
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || `Request failed (${res.status})`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let split;
+    while ((split = buffer.indexOf("\n\n")) >= 0) {
+      const raw = buffer.slice(0, split);
+      buffer = buffer.slice(split + 2);
+      const line = raw.split("\n").find((l) => l.startsWith("data:"));
+      if (line) onEvent(JSON.parse(line.slice(5).trim()));
+    }
+  }
+}

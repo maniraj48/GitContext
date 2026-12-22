@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  chat, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
+  chatStream, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
@@ -911,22 +911,42 @@ export default function App() {
     setQuestion("");
     setBusy(true);
     setMessages((m) => [...m, { role: "user", text: q, at: new Date().toISOString() }]);
+    // Placeholder assistant message that fills in as tokens stream.
+    setMessages((m) => [
+      ...m,
+      { role: "assistant", text: "", citations: [], mode: "llm",
+        at: new Date().toISOString(), streaming: true },
+    ]);
+    const patchLast = (patch) =>
+      setMessages((m) => {
+        const next = [...m];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant") {
+          next[next.length - 1] = {
+            ...last,
+            ...(typeof patch === "function" ? patch(last) : patch),
+          };
+        }
+        return next;
+      });
     try {
-      const res = await chat(repo.id, q, activeChatId);
-      if (res.chat_id) setActiveChatId(res.chat_id);
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", text: res.answer, citations: res.citations, mode: res.mode, at: new Date().toISOString() },
-      ]);
+      await chatStream(repo.id, q, activeChatId, (event) => {
+        if (event.type === "meta") {
+          if (event.chat_id) setActiveChatId(event.chat_id);
+          patchLast({ citations: event.citations, mode: event.mode });
+        } else if (event.type === "token") {
+          patchLast((last) => ({ text: last.text + event.text }));
+        } else if (event.type === "done") {
+          patchLast({ streaming: false });
+        }
+      });
+      patchLast({ streaming: false });
       refreshHistory();
     } catch (err) {
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          text: `That question failed: ${err.message}. Check the backend is running, then ask again.`,
-        },
-      ]);
+      patchLast({
+        streaming: false,
+        text: `That question failed: ${err.message}. Check the backend is running, then ask again.`,
+      });
     } finally {
       setBusy(false);
     }
@@ -1204,7 +1224,11 @@ export default function App() {
                         )}
                         {msg.at && <span> · {formatTime(msg.at)}</span>}
                       </p>
-                      <AnswerText text={msg.text} />
+                      {msg.streaming && !msg.text ? (
+                        <p className="thinking">Reading the code…</p>
+                      ) : (
+                        <AnswerText text={msg.text} />
+                      )}
                       {msg.citations?.length > 0 && (
                         <ul className="cite-chips">
                           {msg.citations.map((c, j) => (

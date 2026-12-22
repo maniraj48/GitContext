@@ -5,6 +5,7 @@ Docs: http://localhost:8000/docs
 """
 from __future__ import annotations
 
+from fastapi.responses import StreamingResponse
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,7 +16,7 @@ from .schemas import (AuthResponse, ChatCreate, ChatDetailOut, ChatOut,
                       SettingsTestRequest, SettingsUpdate, SignupRequest,
                       UserOut)
 from .services import auth, providers, repo_loader
-from .services.chat import answer_question
+from .services.chat import answer_question, stream_answer
 from .services.indexer import index_repo
 
 app = FastAPI(title="GitContext", version="0.1.0",
@@ -299,3 +300,65 @@ def chat(repo_id: int, payload: ChatRequest,
                        [c.model_dump() for c in result.citations], result.mode)
         result.chat_id = chat_row["id"]
     return result
+
+
+@app.post("/repos/{repo_id}/chat/stream")
+def chat_stream(repo_id: int, payload: ChatRequest,
+                user: dict | None = Depends(optional_user)):
+    """Same as /chat but streams the answer as server-sent events:
+    meta (citations, mode, chat_id), token pieces, then done."""
+    import json as _json
+
+    repo = get_repo(repo_id)
+    if repo["status"] == "indexing":
+        raise HTTPException(status_code=409,
+                            detail="Repo is still indexing; try again shortly")
+    if repo["status"] != "ready":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Repo is not indexed yet (status: {repo['status']})")
+    llm = None
+    if user is not None:
+        row = db.get_user_settings(user["id"])
+        if row and row["api_key_encrypted"]:
+            key = auth.decrypt_api_key(row["api_key_encrypted"])
+            config = providers.provider_config(row["provider"]) or {}
+            if key:
+                llm = {"api_key": key, "provider": row["provider"],
+                       "base_url": config.get("base_url", row["base_url"]),
+                       "model": config.get("model", row["model"])}
+    chat_row = None
+    if user is not None:
+        if payload.chat_id is not None:
+            chat_row = db.get_chat(payload.chat_id, user["id"])
+            if chat_row is None or chat_row["repo_id"] != repo_id:
+                raise HTTPException(status_code=404, detail="Chat not found")
+        else:
+            chat_row = db.create_chat(user["id"], repo_id)
+        db.add_message(chat_row["id"], "user", payload.question)
+
+    def events():
+        citations, mode, answer = [], "extractive", ""
+        for kind, data in stream_answer(repo, payload.question,
+                                        payload.top_k, llm=llm):
+            if kind == "meta":
+                citations = data["citations"]
+                mode = data["mode"]
+                yield "data: " + _json.dumps({
+                    "type": "meta", "mode": mode,
+                    "chat_id": chat_row["id"] if chat_row else None,
+                    "citations": [c.model_dump() for c in citations],
+                }) + "\n\n"
+            elif kind == "token":
+                yield "data: " + _json.dumps(
+                    {"type": "token", "text": data}) + "\n\n"
+            elif kind == "done":
+                answer = data
+        if chat_row is not None:
+            db.add_message(chat_row["id"], "assistant", answer,
+                           [c.model_dump() for c in citations], mode)
+        yield "data: " + _json.dumps({"type": "done"}) + "\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})

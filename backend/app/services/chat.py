@@ -65,7 +65,13 @@ def _llm_answer(question: str, results: list[ScoredChunk],
         # No temperature: Gemini 3.x deprecates sampling parameters, and
         # the other providers are fine without it.
     }
-    request = urllib.request.Request(
+    if stream:
+        payload["stream"] = True
+    return payload
+
+
+def _llm_request(payload: dict, api_key: str, base_url: str):
+    return urllib.request.Request(
         f"{base_url.rstrip('/')}/chat/completions",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json",
@@ -74,9 +80,38 @@ def _llm_answer(question: str, results: list[ScoredChunk],
                  "User-Agent": "GitContext/0.1",
                  "Authorization": f"Bearer {api_key}"},
     )
+    return request
+
+
+def _llm_answer(question: str, results: list[ScoredChunk], api_key: str,
+                base_url: str, model: str) -> str:
+    request = _llm_request(_llm_payload(question, results, model),
+                           api_key, base_url)
     with urllib.request.urlopen(request, timeout=60) as response:
         data = json.loads(response.read())
     return data["choices"][0]["message"]["content"]
+
+
+def _llm_stream(question: str, results: list[ScoredChunk], api_key: str,
+                base_url: str, model: str):
+    """Yield answer text pieces from the provider's SSE stream."""
+    request = _llm_request(
+        _llm_payload(question, results, model, stream=True), api_key, base_url)
+    with urllib.request.urlopen(request, timeout=120) as response:
+        for raw in response:
+            line = raw.decode("utf-8", "ignore").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+                piece = chunk["choices"][0]["delta"].get("content") or ""
+            except Exception:
+                continue
+            if piece:
+                yield piece
 
 
 def _extractive_answer(question: str, results: list[ScoredChunk],
@@ -137,3 +172,60 @@ def answer_question(repo: dict, question: str, top_k: int,
                 citations=citations, mode="extractive")
     return ChatResponse(answer=_extractive_answer(question, results),
                         citations=citations, mode="extractive")
+
+
+def stream_answer(repo: dict, question: str, top_k: int,
+                  llm: dict | None = None):
+    """Yield (kind, data) events: ("meta", {...}) first with citations
+    and mode, then ("token", text) pieces, then ("done", full_answer).
+    Falls back to a single extractive answer when no key / on error
+    before any token arrives."""
+    embedder = get_embedder()
+    store = get_store(embedder.dim)
+    results = hybrid_search(store, embedder, repo["id"], question, top_k)
+    citations = [_to_citation(repo, r.chunk) for r in results]
+    api_key = (llm or {}).get("api_key") or settings.llm_api_key
+    if api_key and results:
+        pieces: list[str] = []
+        try:
+            stream = _llm_stream(
+                question, results, api_key,
+                (llm or {}).get("base_url") or settings.llm_base_url,
+                (llm or {}).get("model") or settings.llm_model)
+            first = next(stream, None)
+            if first is None:
+                raise RuntimeError("empty stream")
+            yield "meta", {"citations": citations, "mode": "llm"}
+            pieces.append(first)
+            yield "token", first
+            for piece in stream:
+                pieces.append(piece)
+                yield "token", piece
+            yield "done", "".join(pieces)
+            return
+        except Exception as exc:
+            if pieces:  # partial answer already shown; finish with it
+                yield "done", "".join(pieces)
+                return
+            provider = (llm or {}).get("provider") or "the LLM provider"
+            reason = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                try:
+                    body = json.loads(exc.read() or b"{}")
+                    reason = (body.get("error") or {}).get("message", "")
+                except Exception:
+                    pass
+                reason = reason or f"HTTP {exc.code}"
+            note = (f"Your saved {provider} key could not generate an answer"
+                    + (f" ({reason})" if reason else "")
+                    + ". Showing the most relevant places instead. "
+                      "Use Test API key in Settings to check the key:")
+            answer = _extractive_answer(question, results, note=note)
+            yield "meta", {"citations": citations, "mode": "extractive"}
+            yield "token", answer
+            yield "done", answer
+            return
+    answer = _extractive_answer(question, results)
+    yield "meta", {"citations": citations, "mode": "extractive"}
+    yield "token", answer
+    yield "done", answer
