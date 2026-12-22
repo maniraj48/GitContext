@@ -544,3 +544,71 @@ img.logo-mark { width: auto; height: 24px; }
 .panel-collapse:hover { color: var(--blueprint); }
 .panel-edge-tab { color: var(--ink-soft); }
 .panel-edge-tab:hover { color: var(--blueprint); }
+
+/* UI improvements: icons, progress, timestamps, citation popover, toast */
+.repo-icon { display: inline-flex; color: var(--blueprint); }
+.chat-open svg, .panel-search svg { flex-shrink: 0; color: var(--ink-soft); }
+.chat-delete { display: inline-flex; color: var(--ink-soft); }
+.chat-delete:hover { color: var(--pencil); }
+.index-progress {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 12px; color: var(--ink-soft); font-size: 0.95rem;
+}
+.progress-track {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: var(--bubble); overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 999px; background: var(--blueprint);
+  transition: width 300ms ease-out;
+}
+.progress-fill.indeterminate {
+  width: 35%; animation: progress-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes progress-slide {
+  from { margin-left: 0; } to { margin-left: 65%; }
+}
+.user-wrap { display: flex; flex-direction: column; align-items: flex-end; }
+.msg-time { margin: 6px 2px 0; color: var(--ink-soft); font-size: 0.85rem; }
+.copy-answer {
+  display: inline-flex; margin-top: 12px; padding: 7px;
+  color: var(--ink-soft); background: var(--paper-raised);
+  border: 1px solid var(--rule); border-radius: 8px; cursor: pointer;
+}
+.copy-answer:hover { color: var(--blueprint); border-color: var(--blueprint); }
+.cite-item { position: relative; }
+.cite-popover {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 12;
+  width: min(440px, 80vw); padding: 12px 14px;
+  background: var(--paper-raised); border: 1px solid var(--rule);
+  border-radius: 10px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+  opacity: 0; visibility: hidden; transform: translateY(4px);
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+  pointer-events: none;
+}
+.cite-item:hover .cite-popover, .cite-item:focus-within .cite-popover {
+  opacity: 1; visibility: visible; transform: none;
+}
+.cite-popover-head {
+  margin: 0 0 8px; color: var(--ink-soft); font-size: 0.85rem; font-weight: 600;
+}
+.cite-popover pre {
+  margin: 0; padding: 10px 12px; max-height: 180px; overflow: hidden;
+  font-family: var(--font-code); font-size: 0.8rem; line-height: 1.5;
+  color: var(--ink); background: var(--code-bg); border-radius: 8px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.toast {
+  position: fixed; right: 22px; bottom: 22px; z-index: 40;
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 18px; font-weight: 600;
+  color: #ffffff; background: #16232e;
+  border: 1px solid var(--rule); border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+  animation: toast-in 200ms ease-out;
+}
+.toast-check { color: #4cc38a; font-weight: 800; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

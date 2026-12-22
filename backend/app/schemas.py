@@ -20,6 +20,9 @@ class RepoOut(BaseModel):
     files_indexed: int = 0
     chunks_indexed: int = 0
     commits_indexed: int = 0
+    progress_stage: str | None = None
+    progress_current: int = 0
+    progress_total: int = 0
     created_at: str
     updated_at: str
 

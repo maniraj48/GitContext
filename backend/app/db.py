@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS repos (
     files_indexed INTEGER NOT NULL DEFAULT 0,
     chunks_indexed INTEGER NOT NULL DEFAULT 0,
     commits_indexed INTEGER NOT NULL DEFAULT 0,
+    progress_stage TEXT,
+    progress_current INTEGER NOT NULL DEFAULT 0,
+    progress_total INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -86,6 +89,15 @@ def _connect() -> sqlite3.Connection:
 def init_db() -> None:
     with _connect() as conn:
         conn.executescript(SCHEMA)
+        # Lightweight migration for progress columns on older databases.
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(repos)")}
+        for name, ddl in (
+            ("progress_stage", "TEXT"),
+            ("progress_current", "INTEGER NOT NULL DEFAULT 0"),
+            ("progress_total", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if name not in cols:
+                conn.execute(f"ALTER TABLE repos ADD COLUMN {name} {ddl}")
 
 
 def create_or_get_repo(url: str, owner: str, name: str, branch: str | None) -> dict:

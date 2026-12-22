@@ -21,8 +21,13 @@ from .vector_store import get_store
 BATCH_SIZE = 64
 
 
-def _embed_and_store(store, embedder, chunks: list[Chunk]) -> None:
+def _embed_and_store(store, embedder, chunks: list[Chunk],
+                     repo_id: int | None = None) -> None:
     for start in range(0, len(chunks), BATCH_SIZE):
+        if repo_id is not None:
+            db.update_repo(repo_id, progress_stage="embedding chunks",
+                           progress_current=start,
+                           progress_total=len(chunks))
         batch = chunks[start:start + BATCH_SIZE]
         # Prefix path + symbol so embeddings carry location context.
         texts = [f"{c.path} {c.symbol or ''}\n{c.text}" for c in batch]
@@ -48,7 +53,9 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
     repo = db.get_repo(repo_id)
     if repo is None:
         return
-    db.update_repo(repo_id, status="indexing", error=None)
+    db.update_repo(repo_id, status="indexing", error=None,
+                   progress_stage="cloning repository",
+                   progress_current=0, progress_total=0)
     try:
         embedder = get_embedder()
         store = get_store(embedder.dim)
@@ -73,6 +80,7 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
             return  # already up to date
         else:
             store.delete_repo(repo_id)
+            db.update_repo(repo_id, progress_stage="chunking files")
             rel_files = repo_loader.iter_indexable_files(root)
             code_chunks = _chunk_files(
                 root, [str(p) for p in rel_files], repo_id, head)
@@ -85,13 +93,16 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
             chunk.repo_id = repo_id
             commit_chunks.append(chunk)
 
-        _embed_and_store(store, embedder, code_chunks + commit_chunks)
+        _embed_and_store(store, embedder, code_chunks + commit_chunks,
+                         repo_id=repo_id)
         total_chunks = len(store.all_chunks(repo_id))
         db.update_repo(
             repo_id, status="ready", branch=branch, head_sha=head,
             files_indexed=files_indexed, chunks_indexed=total_chunks,
             commits_indexed=repo["commits_indexed"] + len(commits)
             if incremental else len(commits),
+            progress_stage=None,
+            progress_current=total_chunks, progress_total=total_chunks,
         )
     except Exception as exc:  # surfaced via status endpoint, never swallowed
         db.update_repo(repo_id, status="error", error=str(exc)[:1000])

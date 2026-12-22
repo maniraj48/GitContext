@@ -69,6 +69,32 @@ function AnswerText({ text }) {
   );
 }
 
+
+const iconProps = {
+  width: 18, height: 18, viewBox: "0 0 24 24", fill: "none",
+  stroke: "currentColor", strokeWidth: 1.8,
+  strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true,
+};
+function RepoIcon() {
+  return (<svg {...iconProps}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg>);
+}
+function ChatIcon() {
+  return (<svg {...iconProps}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>);
+}
+function SearchIcon() {
+  return (<svg {...iconProps}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>);
+}
+function TrashIcon() {
+  return (<svg {...iconProps} width="16" height="16"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>);
+}
+function CopyIcon() {
+  return (<svg {...iconProps} width="16" height="16"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>);
+}
+function formatTime(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 function citationLabel(c) {
   if (c.chunk_type === "commit") {
     return `commit ${c.commit_sha?.slice(0, 7) ?? ""}${c.symbol ? `, ${c.symbol}` : ""}`;
@@ -263,7 +289,7 @@ function AuthView({ mode, setMode, onAuthed }) {
   );
 }
 
-function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
+function SettingsDrawer({ user, onClose, onSignOut, openAuth, showToast }) {
   const [settings, setSettings] = useState(null);
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
@@ -272,6 +298,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
+  const [confirmSave, setConfirmSave] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -288,11 +315,9 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
 
   async function save(e) {
     e.preventDefault();
-    if (testResult && !testResult.ok) {
-      const proceed = window.confirm(
-        "This API key failed the test. Save it anyway?"
-      );
-      if (!proceed) return;
+    if (testResult && !testResult.ok && !confirmSave) {
+      setConfirmSave(true);
+      return;
     }
     setBusy(true);
     setError("");
@@ -306,7 +331,9 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
       // Keep the key in the field after saving; it must not disappear.
       setApiKey(saved.api_key ?? apiKey);
       setTestResult(null);
+      setConfirmSave(false);
       setMessage("Saved. Written answers will now use your key.");
+      showToast?.("API key saved");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -335,7 +362,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
     if (!apiKey) return;
     try {
       await navigator.clipboard.writeText(apiKey);
-      setMessage("API key copied.");
+      showToast?.("API key copied");
     } catch {
       setError("Could not copy. Use Show and copy it manually.");
     }
@@ -349,6 +376,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
       setApiKey("");
       setTestResult(null);
       setMessage("API key removed. Answers will list cited code locations.");
+      showToast?.("API key removed");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -439,6 +467,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                   onChange={(e) => {
                     setApiKey(e.target.value);
                     setTestResult(null);
+                    setConfirmSave(false);
                   }}
                   placeholder="Paste your API key"
                   autoComplete="off"
@@ -465,6 +494,11 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                   {testResult.message}
                 </p>
               )}
+              {confirmSave && (
+                <p className="error">
+                  This key failed the test. Click "Save anyway" to save it.
+                </p>
+              )}
               {error && <p className="error">{error}</p>}
               {message && <p className="success">{message}</p>}
               <div className="key-actions">
@@ -477,7 +511,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                   {testing ? "Testing…" : "Test API key"}
                 </button>
                 <button className="primary" type="submit" disabled={busy || !settings}>
-                  Save key
+                  {confirmSave ? "Save anyway" : "Save key"}
                 </button>
               </div>
               {settings?.has_api_key && (
@@ -556,7 +590,7 @@ function HistoryPanel({
         <HistoryIcon className="history-icon" />
       </button>
       <div className="panel-search">
-        <span aria-hidden="true">⌕</span>
+        <SearchIcon />
         <input
           ref={searchRef}
           value={query}
@@ -602,7 +636,7 @@ function HistoryPanel({
                     }
                     onClick={() => onToggleRepo(repo)}
                   >
-                    <span className="repo-icon" aria-hidden="true">▤</span>
+                    <span className="repo-icon"><RepoIcon /></span>
                     <span className="repo-meta">
                       <strong>{repo.name}</strong>
                       <span>
@@ -647,7 +681,7 @@ function HistoryPanel({
                             onClick={() => onSelectChat(repo, c)}
                             title={c.title}
                           >
-                            <span aria-hidden="true">▢</span>
+                            <ChatIcon />
                             <span className="chat-title">{c.title}</span>
                             <span className="chat-time">
                               {relativeTime(c.updated_at)}
@@ -659,7 +693,7 @@ function HistoryPanel({
                             aria-label={`Delete chat ${c.title}`}
                             title="Delete chat"
                           >
-                            🗑
+                            <TrashIcon />
                           </button>
                         </div>
                       ))}
@@ -707,6 +741,12 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [activeChatId, setActiveChatId] = useState(null);
   const [expandedRepoId, setExpandedRepoId] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  function showToast(text) {
+    setToast(text);
+    window.setTimeout(() => setToast(null), 3200);
+  }
   const chatScrollRef = useRef(null);
   const repoUrlRef = useRef(null);
 
@@ -808,6 +848,7 @@ export default function App() {
           text: m.content,
           citations: m.citations,
           mode: m.mode,
+          at: m.created_at,
         }))
       );
     } catch (err) {
@@ -822,6 +863,7 @@ export default function App() {
         setActiveChatId(null);
         setMessages([]);
       }
+      showToast("Chat deleted");
       refreshHistory();
     } catch (err) {
       setError(err.message);
@@ -838,13 +880,13 @@ export default function App() {
     if (!q || !repo || repo.status !== "ready" || busy) return;
     setQuestion("");
     setBusy(true);
-    setMessages((m) => [...m, { role: "user", text: q }]);
+    setMessages((m) => [...m, { role: "user", text: q, at: new Date().toISOString() }]);
     try {
       const res = await chat(repo.id, q, activeChatId);
       if (res.chat_id) setActiveChatId(res.chat_id);
       setMessages((m) => [
         ...m,
-        { role: "assistant", text: res.answer, citations: res.citations, mode: res.mode },
+        { role: "assistant", text: res.answer, citations: res.citations, mode: res.mode, at: new Date().toISOString() },
       ]);
       refreshHistory();
     } catch (err) {
@@ -1017,7 +1059,7 @@ export default function App() {
                   </>
                 )}
                 {repo.status === "indexing" && (
-                  <>Indexing {repo.owner}/{repo.name}, reading code and commit history…</>
+                  <>Indexing {repo.owner}/{repo.name}…</>
                 )}
                 {repo.status === "pending" && (
                   <>Queued {repo.owner}/{repo.name} for indexing…</>
@@ -1029,6 +1071,49 @@ export default function App() {
                   </span>
                 )}
               </p>
+            )}
+            {(repo?.status === "indexing" || repo?.status === "pending") && (
+              <div className="index-progress" role="status">
+                <span>
+                  {repo.status === "pending"
+                    ? `Queued ${repo.owner}/${repo.name}…`
+                    : `Indexing ${repo.owner}/${repo.name} — ${repo.progress_stage ?? "working"}${
+                        repo.progress_total
+                          ? ` ${repo.progress_current} of ${repo.progress_total}`
+                          : ""
+                      }`}
+                </span>
+                <div className="progress-track">
+                  <div
+                    className={
+                      repo.progress_total
+                        ? "progress-fill"
+                        : "progress-fill indeterminate"
+                    }
+                    style={
+                      repo.progress_total
+                        ? {
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (repo.progress_current / repo.progress_total) * 100
+                              )
+                            )}%`,
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
+                {repo.progress_total > 0 && (
+                  <span>
+                    {Math.min(
+                      100,
+                      Math.round((repo.progress_current / repo.progress_total) * 100)
+                    )}
+                    %
+                  </span>
+                )}
+              </div>
             )}
             {error && <p className="error">{error}</p>}
           </div>
@@ -1064,7 +1149,10 @@ export default function App() {
               {messages.map((msg, i) =>
                 msg.role === "user" ? (
                   <div key={i} className="msg-row user">
-                    <div className="bubble user-bubble">{msg.text}</div>
+                    <div className="user-wrap">
+                      <div className="bubble user-bubble">{msg.text}</div>
+                      {msg.at && <p className="msg-time">You · {formatTime(msg.at)}</p>}
+                    </div>
                   </div>
                 ) : (
                   <div key={i} className="msg-row assistant">
@@ -1077,20 +1165,42 @@ export default function App() {
                         {msg.mode === "extractive" && (
                           <span> cited locations</span>
                         )}
+                        {msg.at && <span> · {formatTime(msg.at)}</span>}
                       </p>
                       <AnswerText text={msg.text} />
                       {msg.citations?.length > 0 && (
                         <ul className="cite-chips">
                           {msg.citations.map((c, j) => (
-                            <li key={j}>
+                            <li key={j} className="cite-item">
                               <a href={c.url} target="_blank" rel="noreferrer">
                                 <span className="chip-num">{j + 1}</span>
                                 {citationLabel(c)}
                               </a>
+                              {c.snippet && (
+                                <div className="cite-popover" role="tooltip">
+                                  <p className="cite-popover-head">
+                                    {c.chunk_type === "commit"
+                                      ? `commit ${c.commit_sha?.slice(0, 7) ?? ""}`
+                                      : `${c.path.split("/").pop()} · lines ${c.start_line}-${c.end_line}`}
+                                  </p>
+                                  <pre>{c.snippet.slice(0, 400)}</pre>
+                                </div>
+                              )}
                             </li>
                           ))}
                         </ul>
                       )}
+                      <button
+                        className="copy-answer"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(msg.text);
+                          showToast("Answer copied");
+                        }}
+                        aria-label="Copy answer"
+                        title="Copy answer"
+                      >
+                        <CopyIcon />
+                      </button>
                     </div>
                   </div>
                 )
@@ -1135,8 +1245,15 @@ export default function App() {
         </main>
       )}
 
+      {toast && (
+        <div className="toast" role="status">
+          <span className="toast-check" aria-hidden="true">✓</span> {toast}
+        </div>
+      )}
+
       {settingsOpen && (
         <SettingsDrawer
+          showToast={showToast}
           user={user}
           onClose={() => setSettingsOpen(false)}
           onSignOut={handleSignOut}
