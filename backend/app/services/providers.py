@@ -45,10 +45,16 @@ def test_api_key(provider: str, api_key: str) -> tuple[bool, str]:
     config = provider_config(provider)
     if config is None:
         return False, f"Unknown provider: {provider}"
-    api_key = api_key.strip().strip('"\'')
     request = urllib.request.Request(
         f"{config['base_url']}/models",
-        headers={"Authorization": f"Bearer {api_key}"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+            # Providers behind Cloudflare (Groq included) reject the
+            # default Python-urllib user agent with 403, which looks
+            # exactly like a bad key. Identify as the app instead.
+            "User-Agent": "GitContext/0.1",
+        },
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -58,22 +64,18 @@ def test_api_key(provider: str, api_key: str) -> tuple[bool, str]:
         detail = ""
         try:
             body = json.loads(exc.read() or b"{}")
-            error = body.get("error") or {}
-            detail = (error.get("message", "") if isinstance(error, dict) else str(error))
-            detail = detail or body.get("message", "") or body.get("detail", "")
+            detail = (body.get("error") or {}).get("message", "") or body.get("message", "")
         except Exception:
             pass
         suffix = f" Provider said: {detail}" if detail else ""
-        if exc.code in (401, 403):
-            return False, (f"{provider} rejected this API key."
-                           f"{suffix} Check that the key is active and belongs "
-                           f"to the selected {provider} account.")
+        if exc.code == 401:
+            return False, (f"{provider} rejected this API key. Make sure you "
+                           f"pasted the full key for {provider}, with no extra "
+                           f"spaces.{suffix}")
+        if exc.code == 403:
+            return False, (f"{provider} blocked the test request (403). "
+                           f"The key may still be correct; try Test again, "
+                           f"or save and ask a question.{suffix}")
         return False, f"{provider} returned an error ({exc.code}).{suffix}"
-    except urllib.error.URLError as exc:
-        reason = str(getattr(exc, "reason", "")).strip()
-        detail = f" ({reason})" if reason else ""
-        return False, f"Could not reach {provider}{detail}. Check your connection and try again."
-    except TimeoutError:
-        return False, f"{provider} timed out while checking the key. Try again."
-    except Exception as exc:
-        return False, f"Could not reach {provider}: {exc}"
+    except Exception:
+        return False, f"Could not reach {provider}. Check your connection and try again."

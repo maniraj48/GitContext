@@ -4,7 +4,7 @@ import {
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
-import { LOGO_SRC } from "./assets.js";
+import { HISTORY_SRC, LOGO_SRC } from "./assets.js";
 
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
@@ -17,13 +17,7 @@ function LogoMark() {
 }
 
 function HistoryIcon() {
-  return (
-    <svg className="history-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 3-6.7" />
-      <path d="M3 4v5h5" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
+  return <img className="history-icon" src={HISTORY_SRC} alt="" aria-hidden="true" />;
 }
 
 // Render answer text with `code` spans and [n] citation markers.
@@ -284,6 +278,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
       setSettings(saved);
       // Keep the key in the field after saving; it must not disappear.
       setApiKey(saved.api_key ?? apiKey);
+      setTestResult(null);
       setMessage("Saved. Written answers will now use your key.");
     } catch (err) {
       setError(err.message);
@@ -295,6 +290,8 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
   async function testKey() {
     setTesting(true);
     setTestResult(null);
+    setMessage("");
+    setError("");
     try {
       // Tests the key currently typed in the field, before saving.
       setTestResult(
@@ -389,9 +386,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth }) {
                 value={settings?.provider ?? "Groq"}
                 onChange={(e) => {
                   setSettings({ ...settings, provider: e.target.value });
-                  setApiKey("");
                   setTestResult(null);
-                  setError("");
                 }}
               >
                 {(settings?.providers ?? ["Groq", "Google AI Studio", "OpenRouter", "OpenAI"]).map(

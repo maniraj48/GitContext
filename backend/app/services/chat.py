@@ -69,6 +69,9 @@ def _llm_answer(question: str, results: list[ScoredChunk],
         f"{base_url.rstrip('/')}/chat/completions",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json",
+                 "Accept": "application/json",
+                 # Same Cloudflare/user-agent issue as the key test.
+                 "User-Agent": "GitContext/0.1",
                  "Authorization": f"Bearer {api_key}"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:

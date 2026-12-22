@@ -21,7 +21,6 @@
   --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
 }
 
-
 * { box-sizing: border-box; }
 
 html, body, #root { height: 100%; }
@@ -480,7 +479,12 @@ img.logo-mark { width: auto; height: 34px; }
   overflow: hidden;
 }
 .assistant-mark img.logo-mark { width: 32px; height: auto; }
-.history-icon { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.history-icon { width: 22px; height: 22px; display: block; }
 .panel-collapse { padding: 6px; border-radius: 8px; }
 .panel-collapse:hover { background: var(--paper); }
 .panel-edge-tab { padding: 9px; border-radius: 10px; }
+
+
+/* History icon gets its own space above the search bar */
+.panel-collapse { top: 12px; right: 14px; }
+.panel-search { margin-top: 40px; }
