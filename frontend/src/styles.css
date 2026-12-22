@@ -475,13 +475,13 @@ select:focus-visible {
 }
 
 /* Logo + history icon */
-img.logo-mark { width: auto; height: 34px; }
+img.logo-mark { width: auto; height: 26px; }
 .assistant-mark {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   overflow: hidden;
 }
-.assistant-mark img.logo-mark { width: 32px; height: auto; }
+.assistant-mark img.logo-mark { width: 26px; height: auto; }
 .history-icon { width: 22px; height: 22px; display: block; }
 .panel-collapse { padding: 6px; border-radius: 8px; }
 .panel-collapse:hover { background: var(--paper); }
@@ -494,21 +494,21 @@ img.logo-mark { width: auto; height: 34px; }
 
 /* Dark mode */
 :root[data-theme="dark"] {
-  --paper: #101a24;
-  --paper-raised: #182635;
-  --grid: #1b2a3a;
-  --ink: #eef3f8;
-  --ink-soft: #a7b8c8;
-  --blueprint: #5b93e6;
-  --blueprint-deep: #7aa9ec;
+  --paper: #000000;
+  --paper-raised: #141414;
+  --grid: #1a1a1a;
+  --ink: #f5f5f5;
+  --ink-soft: #a3a3a3;
+  --blueprint: #4d9fff;
+  --blueprint-deep: #6db3ff;
   --pencil: #ff8a80;
   --highlight: #ffe08a;
-  --rule: #2b3f55;
+  --rule: #2a2a2a;
   --ready: #4cc38a;
-  --bubble: #22374f;
-  --code-bg: #22374f;
-  --chip-bg: #4a2b2b;
-  --placeholder: #7d93a9;
+  --bubble: #262626;
+  --code-bg: #262626;
+  --chip-bg: #3a2323;
+  --placeholder: #737373;
 }
 :root[data-theme="dark"] .brand img.logo-mark {
   background: #ffffff;
