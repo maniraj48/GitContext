@@ -1,0 +1,22 @@
+# Render Blueprint: free backend deployment.
+# Frontend goes on Vercel (root directory: frontend) with
+# VITE_API_BASE_URL set to this service's URL.
+services:
+  - type: web
+    name: gitcontext-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false  # paste your Neon PostgreSQL connection string
+      - key: CORS_ORIGINS
+        sync: false  # set to your Vercel frontend URL after deploying it
+      - key: VECTOR_BACKEND
+        value: memory
+      - key: EMBEDDING_BACKEND
+        value: hashing
