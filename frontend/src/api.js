@@ -1,7 +1,7 @@
 // Dev: Vite proxies /api to the backend. Production: set
 // VITE_API_BASE_URL to the backend URL, or serve behind a proxy
 // that forwards /api (see frontend/nginx.conf).
-const BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
+const BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/+$/, "");
 const TOKEN_KEY = "gitcontext_token";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -20,7 +20,7 @@ async function request(path, options = {}) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `Request failed (${res.status})`);
+    throw new Error(`${body.detail || "Request failed"} (${res.status})`);
   }
   return res.json();
 }
@@ -92,7 +92,7 @@ export async function chatStream(id, question, chatId, onEvent) {
   });
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `Request failed (${res.status})`);
+    throw new Error(`${body.detail || "Request failed"} (${res.status})`);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

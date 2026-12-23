@@ -779,9 +779,19 @@ export default function App() {
 
   useEffect(() => {
     if (getToken()) {
-      me()
-        .then(setUser)
-        .catch(() => setToken(null));
+      // Backend may be waking from sleep: retry before giving up,
+      // and only clear the token if it is truly invalid (401).
+      const tryMe = (attempt) =>
+        me()
+          .then(setUser)
+          .catch((err) => {
+            if (String(err.message).includes("401") || attempt >= 3) {
+              if (String(err.message).includes("401")) setToken(null);
+            } else {
+              setTimeout(() => tryMe(attempt + 1), 4000);
+            }
+          });
+      tryMe(0);
     }
   }, []);
 

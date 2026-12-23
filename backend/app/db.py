@@ -145,17 +145,29 @@ class _Conn:
             else:
                 self._raw.rollback()
         finally:
-            self._raw.close()
+            if self._pg and _pool is not None:
+                _pool.putconn(self._raw)
+            else:
+                self._raw.close()
         return False
+
+
+_pool = None
 
 
 def _connect() -> _Conn:
     if _is_postgres():
-        import psycopg
-        from psycopg.rows import dict_row
+        # Reuse pooled connections: opening a fresh TLS connection to
+        # Neon on every request makes every click feel slow.
+        global _pool
+        if _pool is None:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
 
-        raw = psycopg.connect(settings.database_url, row_factory=dict_row)
-        return _Conn(raw, postgres=True)
+            _pool = ConnectionPool(
+                settings.database_url, min_size=1, max_size=5,
+                kwargs={"row_factory": dict_row}, open=True)
+        return _Conn(_pool.getconn(), postgres=True)
     conn = sqlite3.connect(settings.db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")

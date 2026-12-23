@@ -33,7 +33,7 @@ from fastapi.responses import JSONResponse
 # Local dev is always allowed; set CORS_ORIGINS in production,
 # e.g. CORS_ORIGINS=https://gitcontext.example.com
 _cors_origins = ["http://localhost:5173"] + [
-    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
+    o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
 ]
 app.add_middleware(
     CORSMiddleware,
@@ -76,7 +76,7 @@ def startup() -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "database": "postgres" if db._is_postgres() else "sqlite"}
 
 
 # --- Accounts --------------------------------------------------------------
