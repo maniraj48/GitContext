@@ -3,9 +3,10 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 pydantic>=2.6
 cryptography>=42.0
+psycopg[binary]>=3.2
 
 # Real semantic embeddings (EMBEDDING_BACKEND=sentence-transformers)
 # sentence-transformers>=2.7
 
 # Qdrant vector database (VECTOR_BACKEND=qdrant)
-# qdrant-client>=1.9
+qdrant-client>=1.9

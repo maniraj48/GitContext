@@ -67,7 +67,7 @@ written answers are billed to their key, not the server's.
 | :--- | :--- |
 | **Language** | Python, JavaScript |
 | **Framework** | FastAPI (backend), React + Vite (frontend) |
-| **Database** | SQLite |
+| **Database** | PostgreSQL (production, e.g. Neon free tier) or SQLite (local) |
 | **Vector Store** | In-memory/JSON (development), Qdrant (production) |
 | **Embeddings** | Hashing embedder (development), Sentence-Transformers |
 | **LLM Providers** | Groq, Google AI Studio, OpenRouter, OpenAI |
@@ -183,6 +183,10 @@ setup. Data persists in Docker volumes (`backend_data`, `qdrant_data`).
 
 Production checklist:
 
+- Set `DATABASE_URL` to a free PostgreSQL database (Neon or Supabase) so
+  accounts, saved keys, and chat history survive restarts — essential on
+  hosts with ephemeral storage such as Hugging Face Spaces. Without it,
+  the app uses a local SQLite file.
 - Set a fixed, long random `APP_SECRET` — saved user API keys cannot be
   decrypted if it changes.
 - Put HTTPS in front (your host's load balancer, or Caddy/Traefik/Nginx

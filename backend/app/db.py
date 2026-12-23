@@ -1,4 +1,4 @@
-"""SQLite storage for repo metadata and indexing status.
+"""Database storage: PostgreSQL in production, SQLite locally.
 
 Chunk vectors live in the vector store; this DB only tracks repos so the
 API can report status and support incremental re-indexing by commit SHA.
@@ -11,6 +11,24 @@ from datetime import datetime, timezone
 from .config import settings
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS repos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL UNIQUE,
+    owner TEXT NOT NULL,
+    name TEXT NOT NULL,
+    branch TEXT,
+    head_sha TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',  -- pending|indexing|ready|error
+    error TEXT,
+    files_indexed INTEGER NOT NULL DEFAULT 0,
+    chunks_indexed INTEGER NOT NULL DEFAULT 0,
+    commits_indexed INTEGER NOT NULL DEFAULT 0,
+    progress_stage TEXT,
+    progress_current INTEGER NOT NULL DEFAULT 0,
+    progress_total INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -55,24 +73,6 @@ CREATE TABLE IF NOT EXISTS messages (
     mode TEXT,
     created_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS repos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    url TEXT NOT NULL UNIQUE,
-    owner TEXT NOT NULL,
-    name TEXT NOT NULL,
-    branch TEXT,
-    head_sha TEXT,
-    status TEXT NOT NULL DEFAULT 'pending',  -- pending|indexing|ready|error
-    error TEXT,
-    files_indexed INTEGER NOT NULL DEFAULT 0,
-    chunks_indexed INTEGER NOT NULL DEFAULT 0,
-    commits_indexed INTEGER NOT NULL DEFAULT 0,
-    progress_stage TEXT,
-    progress_current INTEGER NOT NULL DEFAULT 0,
-    progress_total INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
 """
 
 
@@ -80,15 +80,95 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(settings.db_path)
+def _is_postgres() -> bool:
+    return settings.database_url.startswith(("postgres://", "postgresql://"))
+
+
+class _Cursor:
+    def __init__(self, cur):
+        self._cur = cur
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    @property
+    def lastrowid(self):
+        row = self._cur.fetchone()
+        return row["id"] if row else None
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    def __iter__(self):
+        return iter(self._cur.fetchall())
+
+
+class _Conn:
+    """Thin wrapper so the same queries run on SQLite and PostgreSQL.
+    Translates ? placeholders and INSERT OR IGNORE for Postgres."""
+
+    def __init__(self, raw, postgres: bool):
+        self._raw = raw
+        self._pg = postgres
+
+    def execute(self, sql: str, params: tuple = ()) -> _Cursor:
+        if self._pg:
+            if "INSERT OR IGNORE" in sql:
+                sql = sql.replace("INSERT OR IGNORE", "INSERT")
+                sql = sql.rstrip() + " ON CONFLICT DO NOTHING"
+            sql = sql.replace("?", "%s")
+            cur = self._raw.cursor()
+            cur.execute(sql, params)
+            return _Cursor(cur)
+        return _Cursor(self._raw.execute(sql, params))
+
+    def executescript(self, script: str) -> None:
+        if self._pg:
+            script = script.replace(
+                "INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+            with self._raw.cursor() as cur:
+                cur.execute(script)
+        else:
+            self._raw.executescript(script)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self._raw.commit()
+            else:
+                self._raw.rollback()
+        finally:
+            self._raw.close()
+        return False
+
+
+def _connect() -> _Conn:
+    if _is_postgres():
+        import psycopg
+        from psycopg.rows import dict_row
+
+        raw = psycopg.connect(settings.database_url, row_factory=dict_row)
+        return _Conn(raw, postgres=True)
+    conn = sqlite3.connect(settings.db_path, timeout=30)
     conn.row_factory = sqlite3.Row
-    return conn
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return _Conn(conn, postgres=False)
 
 
 def init_db() -> None:
     with _connect() as conn:
         conn.executescript(SCHEMA)
+        if _is_postgres():
+            return
         # Lightweight migration for progress columns on older databases.
         cols = {r[1] for r in conn.execute("PRAGMA table_info(repos)")}
         for name, ddl in (
@@ -143,7 +223,7 @@ def create_user(name: str, email: str, password_hash: str) -> dict | None:
         try:
             cur = conn.execute(
                 "INSERT INTO users (name, email, password_hash, created_at)"
-                " VALUES (?, ?, ?, ?)",
+                " VALUES (?, ?, ?, ?) RETURNING id",
                 (name, email, password_hash, _now()),
             )
         except Exception:
@@ -246,7 +326,8 @@ def create_chat(user_id: int, repo_id: int) -> dict:
     with _connect() as conn:
         cur = conn.execute(
             "INSERT INTO chats (user_id, repo_id, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?)", (user_id, repo_id, _now(), _now()))
+            " VALUES (?, ?, ?, ?) RETURNING id",
+            (user_id, repo_id, _now(), _now()))
         row = conn.execute("SELECT * FROM chats WHERE id = ?",
                            (cur.lastrowid,)).fetchone()
     return dict(row)

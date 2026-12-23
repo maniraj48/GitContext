@@ -9,6 +9,10 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = Path(os.getenv("GITCONTEXT_DATA_DIR", "data"))
+    # PostgreSQL connection string (e.g. Neon/Supabase free tier).
+    # When set, accounts/chats/repos live in Postgres and survive
+    # restarts on ephemeral hosts. Unset = local SQLite file.
+    database_url: str = os.getenv("DATABASE_URL", "")
     # "memory" runs with zero setup (persisted to a JSON file in data_dir).
     # Switch to "qdrant" for the real vector database.
     vector_backend: str = os.getenv("VECTOR_BACKEND", "memory")
