@@ -401,3 +401,26 @@ def chat_stream(repo_id: int, payload: ChatRequest,
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache",
                                       "X-Accel-Buffering": "no"})
+
+
+# --- Single-container deployment (e.g. Hugging Face Spaces) ---------------
+# When SERVE_FRONTEND_DIR points at the built frontend, FastAPI serves it
+# on the same origin as the API. API routes above take priority; any other
+# path returns index.html so the SPA can handle it.
+import os as _os
+from pathlib import Path as _Path
+
+_frontend_dir = _os.getenv("SERVE_FRONTEND_DIR", "")
+if _frontend_dir and _Path(_frontend_dir).is_dir():
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/assets", StaticFiles(directory=f"{_frontend_dir}/assets"),
+              name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend(full_path: str):
+        candidate = _Path(_frontend_dir) / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(f"{_frontend_dir}/index.html")

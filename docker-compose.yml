@@ -15,6 +15,7 @@ services:
       # keys cannot be decrypted without the same secret.
       APP_SECRET: ${APP_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      DATABASE_URL: ${DATABASE_URL:-}
       VECTOR_BACKEND: qdrant
       QDRANT_URL: http://qdrant:6333
       EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-hashing}
