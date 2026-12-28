@@ -1018,3 +1018,13 @@ img.logo-mark { width: auto; height: 24px; }
   .nav-repo-pill { max-width: none; }
   .nav-repo-reindex { padding: 4px 6px; font-size: 0.85rem; }
 }
+
+/* Try the demo */
+.demo-btn {
+  margin-top: 18px; padding: 13px 26px; font: inherit; font-weight: 700;
+  color: #fff; background: var(--blueprint); border: none;
+  border-radius: 12px; cursor: pointer;
+}
+.demo-btn:hover { background: var(--blueprint-deep); }
+[data-theme="dark"] .demo-btn { color: #0a0a0a; }
+.demo-note { margin-top: 8px; }

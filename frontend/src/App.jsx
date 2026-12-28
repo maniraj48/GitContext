@@ -7,10 +7,16 @@ import {
 import { LOGO_SRC } from "./assets.js";
 
 const EXAMPLE_REPOS = [
-  { label: "facebook/react", url: "https://github.com/facebook/react" },
-  { label: "vercel/next.js", url: "https://github.com/vercel/next.js" },
   { label: "pallets/flask", url: "https://github.com/pallets/flask" },
+  { label: "pallets/click", url: "https://github.com/pallets/click" },
+  { label: "encode/httpx", url: "https://github.com/encode/httpx" },
 ];
+
+const DEMO_REPO = {
+  label: "maniraj48/GitContext",
+  url: "https://github.com/maniraj48/GitContext",
+};
+const DEMO_QUESTION = "How does hybrid search work?";
 
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
@@ -804,6 +810,7 @@ export default function App() {
   const [urlHighlight, setUrlHighlight] = useState(false);
   const prevRepoRef = useRef(null);
   const askAbortRef = useRef(null);
+  const demoPendingRef = useRef(false);
   const [serverWaking, setServerWaking] = useState(false);
   const [editingRepo, setEditingRepo] = useState(false);
 
@@ -857,7 +864,13 @@ export default function App() {
       try {
         const updated = await getRepoStatus(repo.id);
         setRepo(updated);
-        if (updated.status === "ready") setEditingRepo(false);
+        if (updated.status === "ready") {
+          setEditingRepo(false);
+          if (demoPendingRef.current) {
+            demoPendingRef.current = false;
+            handleAsk(DEMO_QUESTION, updated);
+          }
+        }
       } catch {
         /* keep polling */
       }
@@ -917,6 +930,12 @@ export default function App() {
   function handleIndex(e) {
     e.preventDefault();
     indexUrl(url);
+  }
+
+  function handleTryDemo() {
+    demoPendingRef.current = true;
+    setUrl(DEMO_REPO.url);
+    indexUrl(DEMO_REPO.url);
   }
 
   function handleExampleRepo(example) {
@@ -1016,9 +1035,10 @@ export default function App() {
     window.setTimeout(() => setUrlHighlight(false), 1600);
   }
 
-  async function handleAsk(text) {
+  async function handleAsk(text, repoOverride) {
     const q = (text ?? question).trim();
-    if (!q || !repo || repo.status !== "ready" || busy) return;
+    const targetRepo = repoOverride ?? repo;
+    if (!q || !targetRepo || targetRepo.status !== "ready" || busy) return;
     setQuestion("");
     setBusy(true);
     setMessages((m) => [...m, { role: "user", text: q, at: new Date().toISOString() }]);
@@ -1043,7 +1063,7 @@ export default function App() {
     const controller = new AbortController();
     askAbortRef.current = controller;
     try {
-      await chatStream(repo.id, q, activeChatId, (event) => {
+      await chatStream(targetRepo.id, q, activeChatId, (event) => {
         if (event.type === "meta") {
           if (event.chat_id) setActiveChatId(event.chat_id);
           patchLast({ citations: event.citations, mode: event.mode });
@@ -1373,6 +1393,13 @@ export default function App() {
                         <li aria-hidden="true" className="steps-arrow">→</li>
                         <li><span>3</span>Ask with citations</li>
                       </ol>
+                      <button type="button" className="demo-btn" onClick={handleTryDemo}>
+                        ▶ Try the demo — no signup, no API key
+                      </button>
+                      <p className="hint demo-note">
+                        Indexes GitContext itself and answers a sample question
+                        with citations.
+                      </p>
                       <p className="hint">Or try an example:</p>
                       <div className="sample-row">
                         {EXAMPLE_REPOS.map((example) => (
