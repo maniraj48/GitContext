@@ -913,3 +913,15 @@ img.logo-mark { width: auto; height: 24px; }
   color: #fff; background: var(--blueprint); border: none;
 }
 [data-theme="dark"] .current-repo > button:last-child { color: #0a0a0a; }
+
+/* Current-repo label is not a primary button; progress sits under repo bar */
+.repo-form .current-repo-label {
+  background: var(--paper-raised); color: var(--ink);
+  border: none; border-radius: 0; font-weight: 400;
+}
+.repo-form .current-repo-label:hover { background: var(--paper); }
+.repo-bar .index-progress {
+  position: static; margin-top: 12px;
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--paper-raised);
+}

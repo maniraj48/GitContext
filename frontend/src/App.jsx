@@ -1234,7 +1234,7 @@ export default function App() {
               <button type="submit">Index repo</button>
             </form>
             )}
-            {repo && (
+            {repo && (repo.status === "error" || (repo.status === "ready" && editingRepo)) && (
               <p className="status-line" role="status">
                 <span className={`status-dot ${repo.status}`} aria-hidden="true" />
                 {repo.status === "ready" && editingRepo && (
@@ -1289,9 +1289,6 @@ export default function App() {
                 </button>
               </div>
             )}
-          </div>
-
-          <section className="chat-box" aria-label="Chat">
             {(repo?.status === "indexing" || repo?.status === "pending") && (
               <div className="index-progress" role="status">
                 <span>
@@ -1341,7 +1338,9 @@ export default function App() {
                   Cancel <kbd>Esc</kbd>
                 </button>
               </div>
-            )}
+            )}          </div>
+
+          <section className="chat-box" aria-label="Chat">
             <div className="chat-scroll" ref={chatScrollRef}>
               {messages.length === 0 && (
                 <div className={ready ? "chat-empty" : "chat-empty split"}>
