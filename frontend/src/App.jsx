@@ -511,6 +511,9 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth, showToast }) {
               {error && <p className="error">{error}</p>}
               {message && <p className="success">{message}</p>}
               <div className="key-actions">
+                <button className="primary" type="submit" disabled={busy || !settings}>
+                  {confirmSave ? "Save anyway" : "Save key"}
+                </button>
                 <button
                   type="button"
                   className="secondary"
@@ -518,9 +521,6 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth, showToast }) {
                   disabled={testing || !apiKey.trim()}
                 >
                   {testing ? "Testing…" : "Test API key"}
-                </button>
-                <button className="primary" type="submit" disabled={busy || !settings}>
-                  {confirmSave ? "Save anyway" : "Save key"}
                 </button>
               </div>
               {settings?.has_api_key && (
