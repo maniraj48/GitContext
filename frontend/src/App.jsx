@@ -1138,6 +1138,27 @@ export default function App() {
             </button>
           ))}
         </nav>
+        {page === "chat" && repo?.status === "ready" && !editingRepo && (
+          <div className="nav-repo-pill">
+            <button
+              type="button"
+              className="nav-repo-name"
+              onClick={() => { setEditingRepo(true); window.setTimeout(() => repoUrlRef.current?.focus(), 0); }}
+              title="Change repository"
+            >
+              <RepoIcon />
+              <span>{repo.owner}/{repo.name}</span>
+            </button>
+            <span className="nav-repo-ready"><span className="status-dot ready" aria-hidden="true" />Ready</span>
+            <button
+              type="button"
+              className="nav-repo-reindex"
+              onClick={() => indexUrl(repo.url || `https://github.com/${repo.owner}/${repo.name}`)}
+            >
+              ↻ Re-Index
+            </button>
+          </div>
+        )}
         <div className="top-actions">
           <ThemeToggle
             theme={theme}
@@ -1223,28 +1244,7 @@ export default function App() {
           )}
           <div className="chat-main">
           <div className="repo-bar">
-            {repo?.status === "ready" && !editingRepo ? (
-              <div className="repo-form current-repo">
-                <button
-                  type="button"
-                  className="current-repo-label"
-                  onClick={() => { setEditingRepo(true); window.setTimeout(() => repoUrlRef.current?.focus(), 0); }}
-                  title="Change repository"
-                >
-                  <RepoIcon />
-                  <span>
-                    <strong>{repo.owner}/{repo.name}</strong>
-                    <small>{repo.files_indexed} files · {repo.chunks_indexed} chunks · Ready</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => indexUrl(repo.url || `https://github.com/${repo.owner}/${repo.name}`)}
-                >
-                  Re-Index repo
-                </button>
-              </div>
-            ) : (
+            {!(repo?.status === "ready" && !editingRepo) && (
             <form className={urlHighlight ? "repo-form highlight" : "repo-form"} onSubmit={(e) => { setEditingRepo(false); handleIndex(e); }}>
               <label className="sr-only" htmlFor="repo-url">
                 GitHub repository URL
