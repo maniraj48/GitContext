@@ -925,3 +925,16 @@ img.logo-mark { width: auto; height: 24px; }
   border: 1px solid var(--rule); border-radius: 10px;
   background: var(--paper-raised);
 }
+
+/* Repo box: centered and less wide */
+.repo-form {
+  max-width: 700px;
+  margin-left: auto;
+  margin-right: auto;
+  border-radius: 50px;
+}
+
+/* Repo box: more curvy corners */
+.repo-form input { border-radius: 16px 0 0 16px; }
+.repo-form button { border-radius: 0 16px 16px 0; }
+.current-repo { border-radius: 16px; }
