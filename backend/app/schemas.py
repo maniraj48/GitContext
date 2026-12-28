@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 class RepoCreate(BaseModel):
     url: str = Field(..., examples=["https://github.com/owner/example-repo"])
     branch: str | None = None
+    force: bool = False
 
 
 class RepoOut(BaseModel):

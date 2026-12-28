@@ -232,6 +232,8 @@ def create_repo(payload: RepoCreate, background: BackgroundTasks,
                                  payload.branch)
     if user is not None:
         db.link_user_repo(user["id"], repo["id"])
+    if repo["status"] == "ready" and not payload.force:
+        return repo
     if repo["status"] != "indexing":
         background.add_task(index_repo, repo["id"], incremental=False)
     return repo

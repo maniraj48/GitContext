@@ -25,8 +25,8 @@ async function request(path, options = {}) {
   return res.json();
 }
 
-export const createRepo = (url) =>
-  request("/repos", { method: "POST", body: JSON.stringify({ url }) });
+export const createRepo = (url, force = false) =>
+  request("/repos", { method: "POST", body: JSON.stringify({ url, force }) });
 
 export const getRepoStatus = (id) => request(`/repos/${id}/status`);
 

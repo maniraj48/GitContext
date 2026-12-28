@@ -883,14 +883,14 @@ export default function App() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, page]);
 
-  async function indexUrl(value) {
+  async function indexUrl(value, force = false) {
     prevRepoRef.current =
       repo?.status === "ready" ? { repo, url: repo.url } : null;
     setError("");
     setMessages([]);
     setActiveChatId(null);
     try {
-      const created = await createRepo(value.trim());
+      const created = await createRepo(value.trim(), force);
       setRepo(created);
       setExpandedRepoId(created.id);
       refreshHistory();
@@ -933,7 +933,8 @@ export default function App() {
 
   function handleIndex(e) {
     e.preventDefault();
-    indexUrl(url);
+    const force = repo?.status === "ready" && url.trim() === repo.url;
+    indexUrl(url, force);
   }
 
   function handleTryDemo() {
