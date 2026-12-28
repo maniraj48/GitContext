@@ -886,3 +886,7 @@ img.logo-mark { width: auto; height: 24px; }
     width: min(300px, 86vw); border-radius: 0;
   }
 }
+
+/* Top bar stays fixed: logo/name + nav never move when panel toggles */
+.app.panel-open .topbar .brand { display: flex; }
+.panel-top-row .panel-search { width: 100%; }

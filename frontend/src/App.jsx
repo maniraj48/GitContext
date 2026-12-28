@@ -590,13 +590,6 @@ function HistoryPanel({
 
   return (
     <aside className="history-panel" aria-label="Repositories and chat history">
-      <div className="panel-brand">
-        <LogoMark />
-        <span>
-          <strong>GitContext</strong>
-          <small>Chat with any codebase</small>
-        </span>
-      </div>
       <div className="panel-top-row">
       <div className="panel-search">
         <SearchIcon />
@@ -609,14 +602,6 @@ function HistoryPanel({
         />
         <kbd>Ctrl K</kbd>
       </div>
-      <button
-        className="panel-collapse"
-        onClick={onClose}
-        aria-label="Hide repositories & history"
-        title="Hide repositories & history"
-      >
-        <HistoryIcon className="history-icon" />
-      </button>
       </div>
 
       {!user && (
