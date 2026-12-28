@@ -894,6 +894,10 @@ export default function App() {
       setRepo(created);
       setExpandedRepoId(created.id);
       refreshHistory();
+      if (created.status === "ready" && demoPendingRef.current) {
+        demoPendingRef.current = false;
+        handleAsk(DEMO_QUESTION, created);
+      }
     } catch (err) {
       setError(err.message);
     }
