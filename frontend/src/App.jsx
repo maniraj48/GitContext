@@ -96,6 +96,16 @@ function SearchIcon() {
 function TrashIcon() {
   return (<svg {...iconProps} width="16" height="16"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>);
 }
+function EyeIcon({ off }) {
+  return (
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
 function CopyIcon() {
   return (<svg {...iconProps} width="16" height="16"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>);
 }
@@ -210,6 +220,7 @@ function AuthView({ mode, setMode, onAuthed }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -262,15 +273,26 @@ function AuthView({ mode, setMode, onAuthed }) {
           required
         />
         <label htmlFor="auth-password">Password</label>
+        <div className="eye-field">
         <input
           id="auth-password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
           minLength={mode === "signup" ? 8 : undefined}
           required
         />
+        <button
+          type="button"
+          className="eye-toggle"
+          onClick={() => setShowPassword((v) => !v)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+          title={showPassword ? "Hide password" : "Show password"}
+        >
+          <EyeIcon off={showPassword} />
+        </button>
+        </div>
         {mode === "signup" && <p className="hint">At least 8 characters.</p>}
         {error && <p className="error">{error}</p>}
         <button className="primary" type="submit" disabled={busy}>
@@ -469,6 +491,7 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth, showToast }) {
               )}
               <label htmlFor="api-key">API key</label>
               <div className="key-row">
+                <div className="eye-field">
                 <input
                   id="api-key"
                   type={showKey ? "text" : "password"}
@@ -483,11 +506,14 @@ function SettingsDrawer({ user, onClose, onSignOut, openAuth, showToast }) {
                 />
                 <button
                   type="button"
-                  className="secondary"
+                  className="eye-toggle"
                   onClick={() => setShowKey((v) => !v)}
+                  aria-label={showKey ? "Hide API key" : "Show API key"}
+                  title={showKey ? "Hide API key" : "Show API key"}
                 >
-                  {showKey ? "Hide" : "Show"}
+                  <EyeIcon off={showKey} />
                 </button>
+                </div>
                 <button
                   type="button"
                   className="secondary"

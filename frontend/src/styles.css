@@ -954,3 +954,14 @@ img.logo-mark { width: auto; height: 24px; }
   .drawer-section input, .drawer-section select,
   .key-row button, .key-actions button { height: 36px; }
 }
+
+/* Eye toggle inside password / API key fields */
+.eye-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.eye-field input { flex: 1; min-width: 0; width: 100%; padding-right: 42px; }
+.eye-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 32px; height: 32px;
+  color: var(--ink-soft); background: none; border: none;
+  border-radius: 6px; cursor: pointer;
+}
+.eye-toggle:hover { color: var(--ink); }
