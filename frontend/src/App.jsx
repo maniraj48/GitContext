@@ -779,6 +779,7 @@ export default function App() {
   const prevRepoRef = useRef(null);
   const askAbortRef = useRef(null);
   const [serverWaking, setServerWaking] = useState(false);
+  const [editingRepo, setEditingRepo] = useState(false);
 
   async function refreshHistory() {
     if (!getToken()) return;
@@ -978,6 +979,7 @@ export default function App() {
   }
 
   function handleAddRepository() {
+    setEditingRepo(true);
     setUrl("");
     repoUrlRef.current?.focus();
     setUrlHighlight(true);
@@ -1076,10 +1078,25 @@ export default function App() {
             <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
-        <div className="brand">
+        <button
+          className="brand brand-home"
+          onClick={() => {
+            setPage("chat");
+            setMessages([]);
+            setRepo(null);
+            setUrl("");
+            setActiveChatId(null);
+            setExpandedRepoId(null);
+            setError("");
+            setQuestion("");
+            setEditingRepo(false);
+          }}
+          aria-label="GitContext home"
+          title="Home"
+        >
           <LogoMark />
           <span className="wordmark">GitContext</span>
-        </div>
+        </button>
         <nav className="main-nav" aria-label="Main">
           {[
             ["chat", "Chat"],
@@ -1180,7 +1197,29 @@ export default function App() {
           )}
           <div className="chat-main">
           <div className="repo-bar">
-            <form className={urlHighlight ? "repo-form highlight" : "repo-form"} onSubmit={handleIndex}>
+            {repo?.status === "ready" && !editingRepo ? (
+              <div className="repo-form current-repo">
+                <button
+                  type="button"
+                  className="current-repo-label"
+                  onClick={() => { setEditingRepo(true); window.setTimeout(() => repoUrlRef.current?.focus(), 0); }}
+                  title="Change repository"
+                >
+                  <RepoIcon />
+                  <span>
+                    <strong>{repo.owner}/{repo.name}</strong>
+                    <small>{repo.files_indexed} files · {repo.chunks_indexed} chunks · Ready</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => indexUrl(repo.url || `https://github.com/${repo.owner}/${repo.name}`)}
+                >
+                  Re-Index repo
+                </button>
+              </div>
+            ) : (
+            <form className={urlHighlight ? "repo-form highlight" : "repo-form"} onSubmit={(e) => { setEditingRepo(false); handleIndex(e); }}>
               <label className="sr-only" htmlFor="repo-url">
                 GitHub repository URL
               </label>
@@ -1194,10 +1233,11 @@ export default function App() {
               />
               <button type="submit">Index repo</button>
             </form>
+            )}
             {repo && (
               <p className="status-line" role="status">
                 <span className={`status-dot ${repo.status}`} aria-hidden="true" />
-                {repo.status === "ready" && (
+                {repo.status === "ready" && editingRepo && (
                   <>
                     Ready, {repo.files_indexed} files, {repo.chunks_indexed}{" "}
                     chunks and {repo.commits_indexed} commits indexed from{" "}
@@ -1232,7 +1272,7 @@ export default function App() {
               <div className="waking-banner" role="status">
                 <span className="waking-dot" aria-hidden="true" />
                 <span>
-                  <strong>Waking the free server…</strong> First visit can
+                  <strong>Waking up the server…</strong> First visit can
                   take about 20 seconds.
                 </span>
                 <span className="waking-bar"><span /></span>
