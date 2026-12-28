@@ -202,15 +202,15 @@ select:focus-visible {
   flex: 1; min-height: 0; overflow-y: auto;
   padding: clamp(20px, 3.5vw, 44px);
 }
-.chat-empty { max-width: 640px; margin: 6vh auto 0; text-align: left; }
+.chat-empty { max-width: 640px; margin: 1.5vh auto 0; text-align: left; }
 .chat-empty h1 {
-  margin: 0 0 14px; font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+  margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.3rem);
   line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance;
 }
-.chat-empty p { color: var(--ink-soft); font-size: 1.08rem; }
-.sample-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
+.chat-empty p { color: var(--ink-soft); font-size: 0.98rem; margin: 8px 0; }
+.sample-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .sample {
-  padding: 10px 16px; font: inherit; font-weight: 500; color: var(--ink);
+  padding: 7px 13px; font: inherit; font-size: 0.92rem; font-weight: 500; color: var(--ink);
   background: var(--paper); border: 1px solid var(--rule);
   border-radius: 999px; cursor: pointer;
 }
@@ -647,3 +647,23 @@ img.logo-mark { width: auto; height: 24px; }
   animation: thinking-pulse 900ms ease-in-out infinite alternate;
 }
 @keyframes thinking-pulse { from { opacity: 0.25; } to { opacity: 1; } }
+
+/* Empty-state 3-step flow + URL input highlight */
+.steps-flow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  list-style: none; margin: 12px 0 4px; padding: 0;
+  font-size: 0.92rem; font-weight: 600; color: var(--ink);
+}
+.steps-flow li { display: inline-flex; align-items: center; gap: 7px; }
+.steps-flow li span {
+  display: inline-grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--blueprint); color: #fff; font-size: 0.8rem;
+}
+.steps-flow .steps-arrow { color: var(--ink-soft); font-weight: 400; }
+.repo-form.highlight input {
+  border-color: var(--blueprint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blueprint) 30%, transparent);
+  transition: box-shadow 200ms ease-out, border-color 200ms ease-out;
+}
+.chat-empty .hint { margin: 10px 0 0; font-size: 0.9rem; }

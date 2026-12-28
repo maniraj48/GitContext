@@ -6,6 +6,12 @@ import {
 } from "./api.js";
 import { LOGO_SRC } from "./assets.js";
 
+const EXAMPLE_REPOS = [
+  { label: "facebook/react", url: "https://github.com/facebook/react" },
+  { label: "vercel/next.js", url: "https://github.com/vercel/next.js" },
+  { label: "pallets/flask", url: "https://github.com/pallets/flask" },
+];
+
 const SAMPLE_QUESTIONS = [
   "Where is login handled?",
   "How does this project work overall?",
@@ -598,7 +604,7 @@ function HistoryPanel({
           ref={searchRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search repos and chats"
+          placeholder="Search repos..."
           aria-label="Search repos and chats"
         />
         <kbd>Ctrl K</kbd>
@@ -607,7 +613,7 @@ function HistoryPanel({
       {!user && (
         <div className="panel-empty">
           <p>Sign in to see your repositories and chat history here.</p>
-          <button className="primary" onClick={openAuth}>
+          <button className="secondary" onClick={openAuth}>
             Create account or sign in
           </button>
         </div>
@@ -720,7 +726,7 @@ function HistoryPanel({
       )}
 
       <button className="add-repo" onClick={onAddRepository}>
-        + Add repository
+        + Add repo URL
       </button>
     </aside>
   );
@@ -762,6 +768,7 @@ export default function App() {
   }
   const chatScrollRef = useRef(null);
   const repoUrlRef = useRef(null);
+  const [urlHighlight, setUrlHighlight] = useState(false);
 
   async function refreshHistory() {
     if (!getToken()) return;
@@ -813,19 +820,28 @@ export default function App() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, page]);
 
-  async function handleIndex(e) {
-    e.preventDefault();
+  async function indexUrl(value) {
     setError("");
     setMessages([]);
     setActiveChatId(null);
     try {
-      const created = await createRepo(url.trim());
+      const created = await createRepo(value.trim());
       setRepo(created);
       setExpandedRepoId(created.id);
       refreshHistory();
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  function handleIndex(e) {
+    e.preventDefault();
+    indexUrl(url);
+  }
+
+  function handleExampleRepo(example) {
+    setUrl(example.url);
+    indexUrl(example.url);
   }
 
   function selectRepo(repoRow) {
@@ -913,6 +929,8 @@ export default function App() {
   function handleAddRepository() {
     setUrl("");
     repoUrlRef.current?.focus();
+    setUrlHighlight(true);
+    window.setTimeout(() => setUrlHighlight(false), 1600);
   }
 
   async function handleAsk(text) {
@@ -1091,7 +1109,7 @@ export default function App() {
           )}
           <div className="chat-main">
           <div className="repo-bar">
-            <form className="repo-form" onSubmit={handleIndex}>
+            <form className={urlHighlight ? "repo-form highlight" : "repo-form"} onSubmit={handleIndex}>
               <label className="sr-only" htmlFor="repo-url">
                 GitHub repository URL
               </label>
@@ -1190,11 +1208,31 @@ export default function App() {
               {messages.length === 0 && (
                 <div className="chat-empty">
                   <h1>Ask a codebase anything. Check every answer.</h1>
-                  <p>
-                    {ready
-                      ? "The repo is indexed. Ask a question below, or start with one of these:"
-                      : "Paste a public GitHub repo above and index it. Then ask questions in plain English; answers cite the exact files, lines, and commits."}
-                  </p>
+                  {ready ? (
+                    <p>The repo is indexed. Ask a question below, or start with one of these:</p>
+                  ) : (
+                    <>
+                      <ol className="steps-flow">
+                        <li><span>1</span>Paste repo URL</li>
+                        <li aria-hidden="true" className="steps-arrow">→</li>
+                        <li><span>2</span>Index codebase</li>
+                        <li aria-hidden="true" className="steps-arrow">→</li>
+                        <li><span>3</span>Ask with citations</li>
+                      </ol>
+                      <p className="hint">Or try an example:</p>
+                      <div className="sample-row">
+                        {EXAMPLE_REPOS.map((example) => (
+                          <button
+                            key={example.label}
+                            className="sample"
+                            onClick={() => handleExampleRepo(example)}
+                          >
+                            {example.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                   {ready && (
                     <div className="sample-row">
                       {SAMPLE_QUESTIONS.map((q) => (
