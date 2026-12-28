@@ -17,7 +17,7 @@ from .schemas import (AuthResponse, ChatCreate, ChatDetailOut, ChatOut,
                       UserOut)
 from .services import auth, providers, repo_loader
 from .services.chat import answer_question, stream_answer
-from .services.indexer import index_repo, request_cancel
+from .services.indexer import has_index, index_repo, request_cancel
 
 app = FastAPI(title="GitContext", version="0.1.0",
               description="Ask questions about a GitHub repo; answers cite "
@@ -232,10 +232,12 @@ def create_repo(payload: RepoCreate, background: BackgroundTasks,
                                  payload.branch)
     if user is not None:
         db.link_user_repo(user["id"], repo["id"])
-    if repo["status"] == "ready" and not payload.force:
+    if repo["status"] == "ready" and not payload.force and has_index(repo["id"]):
         return repo
     if repo["status"] != "indexing":
+        db.update_repo(repo["id"], status="indexing", error=None)
         background.add_task(index_repo, repo["id"], incremental=False)
+        repo = db.get_repo(repo["id"]) or repo
     return repo
 
 

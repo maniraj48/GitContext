@@ -29,6 +29,16 @@ class IndexingCancelled(Exception):
     pass
 
 
+def has_index(repo_id: int) -> bool:
+    """True if chunks for this repo are actually in the vector store.
+    Status can say ready in the database while vectors were lost on a
+    host restart; those repos must be re-indexed before chatting."""
+    try:
+        return len(get_store(get_embedder().dim).all_chunks(repo_id)) > 0
+    except Exception:
+        return False
+
+
 def request_cancel(repo_id: int) -> bool:
     event = _cancel_events.get(repo_id)
     if event is None:
