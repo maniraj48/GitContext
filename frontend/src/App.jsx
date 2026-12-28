@@ -855,7 +855,9 @@ export default function App() {
     if (!repo || ["ready", "error", "cancelled"].includes(repo.status)) return;
     const timer = setInterval(async () => {
       try {
-        setRepo(await getRepoStatus(repo.id));
+        const updated = await getRepoStatus(repo.id);
+        setRepo(updated);
+        if (updated.status === "ready") setEditingRepo(false);
       } catch {
         /* keep polling */
       }
