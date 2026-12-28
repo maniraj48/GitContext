@@ -923,6 +923,7 @@ export default function App() {
   }
 
   function selectRepo(repoRow) {
+    setEditingRepo(false);
     setRepo(repoRow);
     setUrl(repoRow.url);
     setExpandedRepoId(repoRow.id);
@@ -955,6 +956,7 @@ export default function App() {
     setError("");
     try {
       const detail = await getChat(chatRow.id);
+      setEditingRepo(false);
       setRepo(repoRow);
       setUrl(repoRow.url);
       setExpandedRepoId(repoRow.id);
