@@ -852,3 +852,37 @@ img.logo-mark { width: auto; height: 24px; }
   border: 1px solid var(--rule); border-radius: 50%; cursor: pointer;
 }
 .panel-top-row .panel-collapse:hover { color: var(--blueprint); border-color: var(--blueprint); }
+
+/* ChatGPT-style layout: full-height sidebar, slim top bar, centered column */
+.app { max-width: none; padding: 0; }
+.topbar { margin: 0; padding: 10px 20px; gap: 18px; }
+.hamburger {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  color: var(--ink-soft); background: none; border: none;
+  border-radius: 8px; cursor: pointer; flex-shrink: 0;
+}
+.hamburger:hover { color: var(--ink); background: var(--paper); }
+@media (min-width: 901px) {
+  .app.panel-open .topbar .brand { display: none; }
+}
+.chat-page { padding: 0; gap: 0; }
+.history-panel {
+  width: 300px; border: none; border-right: 1px solid var(--rule);
+  border-radius: 0; box-shadow: none; padding: 16px 14px;
+}
+.panel-brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px 6px; }
+.panel-brand span { display: flex; flex-direction: column; line-height: 1.2; }
+.panel-brand strong { font-size: 1.05rem; }
+.panel-brand small { color: var(--ink-soft); font-size: 0.82rem; }
+.chat-main {
+  width: 100%; max-width: 880px; margin: 0 auto;
+  padding: 18px clamp(16px, 3vw, 32px) 14px;
+}
+.repo-form { max-width: none; }
+.page-scroll { padding: 0 clamp(16px, 3.5vw, 48px); }
+@media (max-width: 900px) {
+  .history-panel {
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 15;
+    width: min(300px, 86vw); border-radius: 0;
+  }
+}

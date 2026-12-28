@@ -590,6 +590,13 @@ function HistoryPanel({
 
   return (
     <aside className="history-panel" aria-label="Repositories and chat history">
+      <div className="panel-brand">
+        <LogoMark />
+        <span>
+          <strong>GitContext</strong>
+          <small>Chat with any codebase</small>
+        </span>
+      </div>
       <div className="panel-top-row">
       <div className="panel-search">
         <SearchIcon />
@@ -1072,8 +1079,18 @@ export default function App() {
   const ready = repo?.status === "ready";
 
   return (
-    <div className="app">
+    <div className={panelOpen && page === "chat" ? "app panel-open" : "app"}>
       <header className="topbar">
+        <button
+          className="hamburger"
+          onClick={() => { setPage("chat"); setPanelOpen((open) => !open); }}
+          aria-label={panelOpen ? "Hide repositories & history" : "Show repositories & history"}
+          title={panelOpen ? "Hide repositories & history" : "Show repositories & history"}
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
         <div className="brand">
           <LogoMark />
           <span className="wordmark">GitContext</span>
@@ -1155,7 +1172,7 @@ export default function App() {
               aria-hidden="true"
             />
           )}
-          {panelOpen ? (
+          {panelOpen && (
             <HistoryPanel
               user={user}
               history={history}
@@ -1175,15 +1192,6 @@ export default function App() {
                 setPage("auth");
               }}
             />
-          ) : (
-            <button
-              className="panel-edge-tab"
-              onClick={() => setPanelOpen(true)}
-              aria-label="Show repositories & history"
-              title="Show repositories & history"
-            >
-              <HistoryIcon className="history-icon" />
-            </button>
           )}
           <div className="chat-main">
           <div className="repo-bar">
