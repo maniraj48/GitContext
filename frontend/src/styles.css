@@ -965,3 +965,16 @@ img.logo-mark { width: auto; height: 24px; }
   border-radius: 6px; cursor: pointer;
 }
 .eye-toggle:hover { color: var(--ink); }
+
+
+/* Repo box: centered and less wide */
+.repo-form {
+  max-width: 650px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Repo box: more curvy corners */
+.repo-form input { border-radius: 18px 0 0 18px; }
+.repo-form button { border-radius: 0 16px 16px 0; }
+.current-repo { border-radius: 16px; }
