@@ -66,34 +66,51 @@ def parse_github_url(url: str) -> tuple[str, str]:
     return match.group(1), match.group(2)
 
 
-def _git(cwd: Path | None, *args: str) -> str:
-    result = subprocess.run(
-        ["git", *args], cwd=cwd, capture_output=True, text=True, timeout=300
+class GitCancelled(Exception):
+    pass
+
+
+def _git(cwd: Path | None, *args: str, cancel_event=None) -> str:
+    proc = subprocess.Popen(
+        ["git", *args], cwd=cwd, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True,
     )
-    if result.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()[:500]}")
-    return result.stdout
+    try:
+        while True:
+            try:
+                out, err = proc.communicate(timeout=0.25)
+                break
+            except subprocess.TimeoutExpired:
+                if cancel_event is not None and cancel_event.is_set():
+                    proc.kill()
+                    proc.communicate()
+                    raise GitCancelled("git operation cancelled")
+    except GitCancelled:
+        raise
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {err.strip()[:500]}")
+    return out
 
 
 def repo_dir(owner: str, name: str) -> Path:
     return settings.repos_dir / f"{owner}__{name}"
 
 
-def clone_or_update(owner: str, name: str, branch: str | None) -> Path:
+def clone_or_update(owner: str, name: str, branch: str | None, cancel_event=None) -> Path:
     path = repo_dir(owner, name)
     url = f"https://github.com/{owner}/{name}.git"
     if (path / ".git").exists():
-        _git(path, "fetch", "--all", "--prune")
+        _git(path, "fetch", "--all", "--prune", cancel_event=cancel_event)
         target = branch or _git(path, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        _git(path, "checkout", target)
-        _git(path, "pull", "--ff-only")
+        _git(path, "checkout", target, cancel_event=cancel_event)
+        _git(path, "pull", "--ff-only", cancel_event=cancel_event)
     else:
         args = ["clone"]
         if settings.clone_depth > 0:
             args += ["--depth", str(settings.clone_depth)]
         if branch:
             args += ["--branch", branch]
-        _git(None, *args, url, str(path))
+        _git(None, *args, url, str(path), cancel_event=cancel_event)
     return path
 
 

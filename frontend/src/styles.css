@@ -732,3 +732,31 @@ img.logo-mark { width: auto; height: 24px; }
 @media (max-width: 900px) {
   .chat-empty.split { grid-template-columns: 1fr; height: auto; }
 }
+
+/* Compact centered auth card + cancel indexing */
+.page-scroll:has(.auth-page) { display: grid; place-items: center; }
+.auth-page {
+  width: min(440px, 100%); max-width: 440px;
+  margin: 0 auto; padding: 28px 32px 24px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule); border-radius: 16px;
+  box-shadow: 0 14px 34px rgba(22, 35, 46, 0.08);
+}
+.auth-page h1 { margin: 0 0 6px; font-size: 1.7rem; }
+.auth-page > p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+.auth-form { margin-top: 14px; }
+.auth-form label { margin: 12px 0 5px; }
+.auth-form input { height: 44px; padding: 0 14px; }
+.auth-form button.primary { margin-top: 18px; height: 46px; }
+.auth-switch { margin-top: 16px; }
+.cancel-indexing {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; font: inherit; font-size: 0.88rem; font-weight: 600;
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--rule); border-radius: 8px; cursor: pointer;
+}
+.cancel-indexing:hover { border-color: var(--pencil); color: var(--pencil); }
+.cancel-indexing kbd {
+  padding: 1px 6px; font-family: var(--font-code); font-size: 0.75rem;
+  border: 1px solid var(--rule); border-radius: 5px; color: var(--ink-soft);
+}

@@ -17,7 +17,7 @@ from .schemas import (AuthResponse, ChatCreate, ChatDetailOut, ChatOut,
                       UserOut)
 from .services import auth, providers, repo_loader
 from .services.chat import answer_question, stream_answer
-from .services.indexer import index_repo
+from .services.indexer import index_repo, request_cancel
 
 app = FastAPI(title="GitContext", version="0.1.0",
               description="Ask questions about a GitHub repo; answers cite "
@@ -253,6 +253,18 @@ def get_repo(repo_id: int) -> dict:
 @app.get("/repos/{repo_id}/status", response_model=RepoOut)
 def repo_status(repo_id: int) -> dict:
     return get_repo(repo_id)
+
+
+@app.post("/repos/{repo_id}/cancel", response_model=RepoOut)
+def cancel_repo_indexing(repo_id: int) -> dict:
+    repo = get_repo(repo_id)
+    if repo["status"] in ("indexing", "pending"):
+        request_cancel(repo_id)
+        db.update_repo(repo_id, status="cancelled", error=None,
+                       progress_stage=None, progress_current=0,
+                       progress_total=0)
+        repo = get_repo(repo_id)
+    return repo
 
 
 @app.post("/repos/{repo_id}/sync", response_model=RepoOut, status_code=202)

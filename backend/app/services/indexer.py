@@ -20,10 +20,32 @@ from .vector_store import get_store
 
 BATCH_SIZE = 64
 
+import threading
+
+_cancel_events: dict[int, threading.Event] = {}
+
+
+class IndexingCancelled(Exception):
+    pass
+
+
+def request_cancel(repo_id: int) -> bool:
+    event = _cancel_events.get(repo_id)
+    if event is None:
+        return False
+    event.set()
+    return True
+
+
+def _check(event) -> None:
+    if event is not None and event.is_set():
+        raise IndexingCancelled()
+
 
 def _embed_and_store(store, embedder, chunks: list[Chunk],
-                     repo_id: int | None = None) -> None:
+                     repo_id: int | None = None, cancel_event=None) -> None:
     for start in range(0, len(chunks), BATCH_SIZE):
+        _check(cancel_event)
         if repo_id is not None:
             db.update_repo(repo_id, progress_stage="embedding chunks",
                            progress_current=start,
@@ -35,9 +57,10 @@ def _embed_and_store(store, embedder, chunks: list[Chunk],
 
 
 def _chunk_files(root: Path, rel_paths: list[str], repo_id: int,
-                 head: str) -> list[Chunk]:
+                 head: str, cancel_event=None) -> list[Chunk]:
     chunks: list[Chunk] = []
     for rel in rel_paths:
+        _check(cancel_event)
         source = repo_loader.read_file(root, Path(rel))
         if source is None:
             continue
@@ -53,6 +76,8 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
     repo = db.get_repo(repo_id)
     if repo is None:
         return
+    cancel_event = threading.Event()
+    _cancel_events[repo_id] = cancel_event
     db.update_repo(repo_id, status="indexing", error=None,
                    progress_stage="cloning repository",
                    progress_current=0, progress_total=0)
@@ -60,7 +85,7 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
         embedder = get_embedder()
         store = get_store(embedder.dim)
         root = repo_loader.clone_or_update(repo["owner"], repo["name"],
-                                           repo["branch"])
+                                           repo["branch"], cancel_event=cancel_event)
         head = repo_loader.head_sha(root)
         branch = repo_loader.current_branch(root)
         old_sha = repo["head_sha"] if incremental else None
@@ -72,7 +97,7 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
                        and (root / p).exists()
                        and (root / p).stat().st_size <= 300 * 1024]
             store.delete_paths(repo_id, changed + deleted)
-            code_chunks = _chunk_files(root, changed, repo_id, head)
+            code_chunks = _chunk_files(root, changed, repo_id, head, cancel_event)
             files_indexed = repo["files_indexed"]
             commits = repo_loader.read_commits(root, since_sha=old_sha)
         elif old_sha == head:
@@ -83,7 +108,7 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
             db.update_repo(repo_id, progress_stage="chunking files")
             rel_files = repo_loader.iter_indexable_files(root)
             code_chunks = _chunk_files(
-                root, [str(p) for p in rel_files], repo_id, head)
+                root, [str(p) for p in rel_files], repo_id, head, cancel_event)
             files_indexed = len(rel_files)
             commits = repo_loader.read_commits(root)
 
@@ -93,8 +118,11 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
             chunk.repo_id = repo_id
             commit_chunks.append(chunk)
 
+        _check(cancel_event)
         _embed_and_store(store, embedder, code_chunks + commit_chunks,
-                         repo_id=repo_id)
+                         repo_id=repo_id, cancel_event=cancel_event)
+        _check(cancel_event)
+        _check(cancel_event)
         total_chunks = len(store.all_chunks(repo_id))
         db.update_repo(
             repo_id, status="ready", branch=branch, head_sha=head,
@@ -104,5 +132,11 @@ def index_repo(repo_id: int, incremental: bool = False) -> None:
             progress_stage=None,
             progress_current=total_chunks, progress_total=total_chunks,
         )
+    except (IndexingCancelled, repo_loader.GitCancelled):
+        db.update_repo(repo_id, status="cancelled", error=None,
+                       progress_stage=None, progress_current=0,
+                       progress_total=0)
     except Exception as exc:  # surfaced via status endpoint, never swallowed
         db.update_repo(repo_id, status="error", error=str(exc)[:1000])
+    finally:
+        _cancel_events.pop(repo_id, None)

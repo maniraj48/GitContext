@@ -30,6 +30,9 @@ export const createRepo = (url) =>
 
 export const getRepoStatus = (id) => request(`/repos/${id}/status`);
 
+export const cancelIndexing = (id) =>
+  request(`/repos/${id}/cancel`, { method: "POST" });
+
 export const syncRepo = (id) =>
   request(`/repos/${id}/sync`, { method: "POST" });
 

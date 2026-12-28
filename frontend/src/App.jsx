@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  chatStream, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
+  cancelIndexing, chatStream, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
   getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
@@ -769,6 +769,7 @@ export default function App() {
   const chatScrollRef = useRef(null);
   const repoUrlRef = useRef(null);
   const [urlHighlight, setUrlHighlight] = useState(false);
+  const prevRepoRef = useRef(null);
 
   async function refreshHistory() {
     if (!getToken()) return;
@@ -804,7 +805,7 @@ export default function App() {
 
   // Poll indexing status until the repo is ready (or errors).
   useEffect(() => {
-    if (!repo || repo.status === "ready" || repo.status === "error") return;
+    if (!repo || ["ready", "error", "cancelled"].includes(repo.status)) return;
     const timer = setInterval(async () => {
       try {
         setRepo(await getRepoStatus(repo.id));
@@ -821,6 +822,8 @@ export default function App() {
   }, [messages, page]);
 
   async function indexUrl(value) {
+    prevRepoRef.current =
+      repo?.status === "ready" ? { repo, url: repo.url } : null;
     setError("");
     setMessages([]);
     setActiveChatId(null);
@@ -833,6 +836,34 @@ export default function App() {
       setError(err.message);
     }
   }
+
+  async function handleCancelIndexing() {
+    if (!repo || !["indexing", "pending"].includes(repo.status)) return;
+    const cancellingId = repo.id;
+    const prev = prevRepoRef.current;
+    try { await cancelIndexing(cancellingId); } catch { /* still restore UI */ }
+    if (prev) {
+      setRepo(prev.repo);
+      setUrl(prev.url);
+      setExpandedRepoId(prev.repo.id);
+    } else {
+      setRepo(null);
+      setUrl("");
+      setExpandedRepoId(null);
+    }
+    setMessages([]);
+    setActiveChatId(null);
+    showToast("Indexing cancelled");
+    refreshHistory();
+    repoUrlRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!repo || !["indexing", "pending"].includes(repo.status)) return;
+    const onKey = (e) => { if (e.key === "Escape") handleCancelIndexing(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [repo]);
 
   function handleIndex(e) {
     e.preventDefault();
@@ -1202,6 +1233,13 @@ export default function App() {
                     %
                   </span>
                 )}
+                <button
+                  type="button"
+                  className="cancel-indexing"
+                  onClick={handleCancelIndexing}
+                >
+                  Cancel <kbd>Esc</kbd>
+                </button>
               </div>
             )}
             <div className="chat-scroll" ref={chatScrollRef}>
