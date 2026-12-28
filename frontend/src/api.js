@@ -113,3 +113,5 @@ export async function chatStream(id, question, chatId, onEvent) {
     }
   }
 }
+
+export const healthCheck = () => request("/health");

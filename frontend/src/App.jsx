@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   cancelIndexing, chatStream, createChat, createRepo, deleteApiKey, deleteChat, deleteHistoryRepo, getChat,
-  getHistory, getRepoStatus, getSettings, getToken, login, logout, me,
+  getHistory, getRepoStatus, healthCheck, getSettings, getToken, login, logout, me,
   saveSettings, setToken, signup, syncRepo, testSettings,
 } from "./api.js";
 import { LOGO_SRC } from "./assets.js";
@@ -557,7 +557,7 @@ function relativeTime(iso) {
 function HistoryPanel({
   user, history, activeRepoId, activeChatId, expandedRepoId,
   onToggleRepo, onNewChat, onSelectChat, onDeleteChat, onDeleteRepo,
-  onAddRepository, onClose, openAuth,
+  onAddRepository, onClose, openAuth, onExampleRepo,
 }) {
   const [query, setQuery] = useState("");
   const searchRef = useRef(null);
@@ -611,11 +611,24 @@ function HistoryPanel({
       </div>
 
       {!user && (
-        <div className="panel-empty">
-          <p>Sign in to see your repositories and chat history here.</p>
-          <button className="secondary" onClick={openAuth}>
-            Create account or sign in
-          </button>
+        <div className="panel-guest">
+          <div className="panel-heading"><span>Try an example</span></div>
+          {EXAMPLE_REPOS.map((example) => (
+            <button
+              key={example.label}
+              className="guest-example"
+              onClick={() => onExampleRepo(example)}
+            >
+              <RepoIcon /> {example.label}
+            </button>
+          ))}
+          <div className="guest-card">
+            <strong>Save your history</strong>
+            <p>Create an account to keep repositories, chats and your API key.</p>
+            <button className="secondary" onClick={openAuth}>
+              Create account or sign in
+            </button>
+          </div>
         </div>
       )}
 
@@ -770,6 +783,7 @@ export default function App() {
   const repoUrlRef = useRef(null);
   const [urlHighlight, setUrlHighlight] = useState(false);
   const prevRepoRef = useRef(null);
+  const [serverWaking, setServerWaking] = useState(false);
 
   async function refreshHistory() {
     if (!getToken()) return;
@@ -801,6 +815,17 @@ export default function App() {
           });
       tryMe(0);
     }
+  }, []);
+
+  // Ping the backend on load so free-tier wake-up starts early;
+  // show a waking state if it takes more than a few seconds.
+  useEffect(() => {
+    let done = false;
+    const timer = window.setTimeout(() => { if (!done) setServerWaking(true); }, 3000);
+    healthCheck()
+      .catch(() => {})
+      .finally(() => { done = true; window.clearTimeout(timer); setServerWaking(false); });
+    return () => { done = true; window.clearTimeout(timer); };
   }, []);
 
   // Poll indexing status until the repo is ready (or errors).
@@ -931,7 +956,7 @@ export default function App() {
       await deleteHistoryRepo(repoRow.id);
       if (repo?.id === repoRow.id) {
         setRepo(null);
-        setRepoUrl("");
+        setUrl("");
         setMessages([]);
         setActiveChatId(null);
       }
@@ -1025,7 +1050,7 @@ export default function App() {
     // Nothing from the signed-in session stays on screen after logout.
     setMessages([]);
     setRepo(null);
-    setRepoUrl("");
+    setUrl("");
     setExpandedRepoId(null);
     setError("");
   }
@@ -1059,7 +1084,7 @@ export default function App() {
             theme={theme}
             onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
           />
-          <button className="secondary" onClick={() => setSettingsOpen(true)}>
+          <button className="secondary settings-btn" onClick={() => setSettingsOpen(true)}>
             Settings
           </button>
           {user ? (
@@ -1109,6 +1134,13 @@ export default function App() {
 
       {page === "chat" && (
         <main className="chat-page">
+          {panelOpen && (
+            <div
+              className="panel-backdrop"
+              onClick={() => setPanelOpen(false)}
+              aria-hidden="true"
+            />
+          )}
           {panelOpen ? (
             <HistoryPanel
               user={user}
@@ -1122,6 +1154,7 @@ export default function App() {
               onDeleteChat={handleDeleteChat}
               onDeleteRepo={handleDeleteRepo}
               onAddRepository={handleAddRepository}
+              onExampleRepo={handleExampleRepo}
               onClose={() => setPanelOpen(false)}
               openAuth={() => {
                 setAuthMode("signup");
@@ -1188,7 +1221,27 @@ export default function App() {
                 )}
               </p>
             )}
-            {error && <p className="error">{error}</p>}
+            {serverWaking && !error && (
+              <div className="waking-banner" role="status">
+                <span className="waking-dot" aria-hidden="true" />
+                <span>
+                  <strong>Waking the free server…</strong> First visit can
+                  take about 20 seconds.
+                </span>
+                <span className="waking-bar"><span /></span>
+              </div>
+            )}
+            {error && (
+              <div className="error-banner" role="alert">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => { setError(""); if (url.trim()) indexUrl(url); }}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
           </div>
 
           <section className="chat-box" aria-label="Chat">

@@ -769,3 +769,67 @@ img.logo-mark { width: auto; height: 24px; }
 .auth-form .hint { margin: 6px 0 0; font-size: 0.88rem; }
 .auth-form button.primary { margin-top: 20px; height: 44px; }
 .auth-switch { margin-top: 14px; }
+
+/* Top-5 UI/UX fixes: mobile, touch, waits, errors, guest panel */
+.panel-backdrop { display: none; }
+.panel-guest { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.guest-example {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 11px 12px; font: inherit; font-weight: 600; text-align: left;
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--rule); border-radius: 10px; cursor: pointer;
+}
+.guest-example:hover { border-color: var(--blueprint); color: var(--blueprint); }
+.guest-card {
+  margin-top: 14px; padding: 16px;
+  border: 1px solid var(--rule); border-radius: 12px; background: var(--paper);
+}
+.guest-card p { margin: 6px 0 12px; color: var(--ink-soft); font-size: 0.92rem; }
+.guest-card button { width: 100%; }
+.error-banner {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 12px; padding: 12px 16px;
+  color: var(--ink); background: var(--chip-bg);
+  border: 1px solid var(--pencil); border-left: 4px solid var(--pencil);
+  border-radius: 10px;
+}
+.error-banner span { flex: 1; }
+.error-banner button {
+  flex-shrink: 0; padding: 7px 16px; font: inherit; font-weight: 600;
+  color: var(--ink); background: var(--paper-raised);
+  border: 1px solid var(--rule); border-radius: 8px; cursor: pointer;
+}
+.waking-banner {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 12px; padding: 12px 16px; color: var(--ink-soft);
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--paper-raised);
+}
+.waking-dot {
+  flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--blueprint); animation: waking-pulse 1.2s ease-in-out infinite;
+}
+@keyframes waking-pulse { 50% { opacity: 0.3; transform: scale(0.8); } }
+.waking-bar {
+  flex: 1; min-width: 60px; height: 5px; border-radius: 999px;
+  background: var(--bubble); overflow: hidden;
+}
+.waking-bar span {
+  display: block; width: 35%; height: 100%; border-radius: 999px;
+  background: var(--blueprint);
+  animation: progress-slide 1.2s ease-in-out infinite alternate;
+}
+@media (hover: none), (max-width: 900px) {
+  .repo-delete, .chat-delete { opacity: 0.7; }
+}
+@media (max-width: 760px) {
+  .main-nav, .settings-btn { display: none; }
+  .panel-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 14;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .history-panel { z-index: 15; }
+  .panel-search kbd { display: none; }
+  .repo-form button, .ask-form button { padding: 0 16px; }
+  .account-chip { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
