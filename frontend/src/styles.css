@@ -833,3 +833,10 @@ img.logo-mark { width: auto; height: 24px; }
   .repo-form button, .ask-form button { padding: 0 16px; }
   .account-chip { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Send/stop ask button + chat scroll breathing room */
+.ask-form .ask-icon-btn {
+  width: 52px; padding: 0; display: grid; place-items: center; flex-shrink: 0;
+}
+.chat-scroll { scroll-padding-top: 24px; }
+.msg-row:first-child { margin-top: 4px; }

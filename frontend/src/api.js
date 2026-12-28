@@ -40,6 +40,7 @@ export const chat = (id, question, chatId) =>
   request(`/repos/${id}/chat`, {
     method: "POST",
     body: JSON.stringify({ question, top_k: 6, chat_id: chatId ?? null }),
+    signal,
   });
 
 export const getHistory = () => request("/history");
@@ -83,7 +84,7 @@ export const testSettings = (provider, apiKey) =>
 
 // Streaming chat: calls onEvent for each server-sent event
 // ({type:"meta"|"token"|"done", ...}) as the answer arrives.
-export async function chatStream(id, question, chatId, onEvent) {
+export async function chatStream(id, question, chatId, onEvent, signal) {
   const token = getToken();
   const res = await fetch(`${BASE}/repos/${id}/chat/stream`, {
     method: "POST",
@@ -92,6 +93,7 @@ export async function chatStream(id, question, chatId, onEvent) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({ question, top_k: 6, chat_id: chatId ?? null }),
+    signal,
   });
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => ({}));

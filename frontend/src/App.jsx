@@ -783,6 +783,7 @@ export default function App() {
   const repoUrlRef = useRef(null);
   const [urlHighlight, setUrlHighlight] = useState(false);
   const prevRepoRef = useRef(null);
+  const askAbortRef = useRef(null);
   const [serverWaking, setServerWaking] = useState(false);
 
   async function refreshHistory() {
@@ -1013,6 +1014,8 @@ export default function App() {
         }
         return next;
       });
+    const controller = new AbortController();
+    askAbortRef.current = controller;
     try {
       await chatStream(repo.id, q, activeChatId, (event) => {
         if (event.type === "meta") {
@@ -1023,15 +1026,24 @@ export default function App() {
         } else if (event.type === "done") {
           patchLast({ streaming: false });
         }
-      });
+      }, controller.signal);
       patchLast({ streaming: false });
       refreshHistory();
     } catch (err) {
-      patchLast({
-        streaming: false,
-        text: `That question failed: ${err.message}. Check the backend is running, then ask again.`,
-      });
+      if (err.name === "AbortError") {
+        patchLast((last) => ({
+          streaming: false,
+          text: last.text ? `${last.text}\n\n_Stopped._` : "Stopped.",
+        }));
+        showToast("Response stopped");
+      } else {
+        patchLast({
+          streaming: false,
+          text: `That question failed: ${err.message}. Check the backend is running, then ask again.`,
+        });
+      }
     } finally {
+      askAbortRef.current = null;
       setBusy(false);
     }
   }
@@ -1408,6 +1420,7 @@ export default function App() {
                           ))}
                         </ul>
                       )}
+                      {!msg.streaming && msg.text && (
                       <button
                         className="copy-answer"
                         onClick={() => {
@@ -1419,17 +1432,10 @@ export default function App() {
                       >
                         <CopyIcon />
                       </button>
+                      )}
                     </div>
                   </div>
                 )
-              )}
-              {busy && (
-                <div className="msg-row assistant">
-                  <span className="assistant-mark" aria-hidden="true">
-                    <LogoMark />
-                  </span>
-                  <p className="searching">Searching the codebase…</p>
-                </div>
               )}
             </div>
 
@@ -1450,9 +1456,31 @@ export default function App() {
                 placeholder={ready ? "Ask about this codebase" : "Paste a repo URL above to start asking..."}
                 disabled={!ready}
               />
-              <button type="submit" disabled={!ready || busy}>
-                Ask
-              </button>
+              {busy ? (
+                <button
+                  type="button"
+                  className="ask-icon-btn stop"
+                  onClick={() => askAbortRef.current?.abort()}
+                  aria-label="Stop response"
+                  title="Stop response"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+                  </svg>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="ask-icon-btn"
+                  disabled={!ready || !question.trim()}
+                  aria-label="Ask"
+                  title="Ask"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
             </form>
           </section>
           <p className="foot-note">
