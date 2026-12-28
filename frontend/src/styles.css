@@ -760,3 +760,12 @@ img.logo-mark { width: auto; height: 24px; }
   padding: 1px 6px; font-family: var(--font-code); font-size: 0.75rem;
   border: 1px solid var(--rule); border-radius: 5px; color: var(--ink-soft);
 }
+
+/* Auth card: broader, balanced spacing */
+.auth-page { width: min(500px, 100%); max-width: 500px; padding: 22px 24px; }
+.auth-form { margin-top: 10px; }
+.auth-form label { margin: 16px 0 6px; }
+.auth-form input { height: 42px; }
+.auth-form .hint { margin: 6px 0 0; font-size: 0.88rem; }
+.auth-form button.primary { margin-top: 20px; height: 44px; }
+.auth-switch { margin-top: 14px; }
