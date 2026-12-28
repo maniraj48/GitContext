@@ -1002,3 +1002,19 @@ img.logo-mark { width: auto; height: 24px; }
   .nav-repo-ready { display: none; }
   .nav-repo-pill { max-width: 46vw; }
 }
+
+/* Repo field lives in navbar center */
+.nav-repo-pill { flex: 1; max-width: 520px; padding: 4px 6px 4px 14px; }
+.nav-repo-pill input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 6px;
+  font: inherit; font-size: 0.95rem; color: var(--ink);
+  background: none; border: none; outline: none;
+}
+.nav-repo-pill input::placeholder { color: var(--placeholder); }
+.nav-repo-pill.highlight { border-color: var(--blueprint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blueprint) 25%, transparent); }
+.nav-repo-pill:focus-within { border-color: var(--blueprint); }
+@media (max-width: 1100px) { .nav-repo-ready { display: none; } }
+@media (max-width: 760px) {
+  .nav-repo-pill { max-width: none; }
+  .nav-repo-reindex { padding: 4px 6px; font-size: 0.85rem; }
+}
