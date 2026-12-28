@@ -1101,8 +1101,8 @@ export default function App() {
             <button
               className="panel-edge-tab"
               onClick={() => setPanelOpen(true)}
-              aria-label="Open history panel"
-              title="Open history panel"
+              aria-label="Show repositories & history"
+              title="Show repositories & history"
             >
               <HistoryIcon className="history-icon" />
             </button>
@@ -1157,6 +1157,10 @@ export default function App() {
                 )}
               </p>
             )}
+            {error && <p className="error">{error}</p>}
+          </div>
+
+          <section className="chat-box" aria-label="Chat">
             {(repo?.status === "indexing" || repo?.status === "pending") && (
               <div className="index-progress" role="status">
                 <span>
@@ -1200,13 +1204,10 @@ export default function App() {
                 )}
               </div>
             )}
-            {error && <p className="error">{error}</p>}
-          </div>
-
-          <section className="chat-box" aria-label="Chat">
             <div className="chat-scroll" ref={chatScrollRef}>
               {messages.length === 0 && (
-                <div className="chat-empty">
+                <div className={ready ? "chat-empty" : "chat-empty split"}>
+                  <div className="chat-empty-main">
                   <h1>Ask a codebase anything. Check every answer.</h1>
                   {ready ? (
                     <p>The repo is indexed. Ask a question below, or start with one of these:</p>
@@ -1247,6 +1248,23 @@ export default function App() {
                       Tip: create an account and add your own LLM API key in
                       Settings for written answers.
                     </p>
+                  )}
+                  </div>
+                  {!ready && (
+                    <aside className="preview-card" aria-hidden="true">
+                      <p className="preview-question">Where is login handled?</p>
+                      <p className="preview-answer">
+                        Authentication runs through{" "}
+                        <code>verifyPassword</code>
+                        <sup className="cite-marker">1</sup> and issues a
+                        hashed session token stored on login
+                        <sup className="cite-marker">2</sup>.
+                      </p>
+                      <div className="preview-chips">
+                        <span><b>1</b> server/auth.js · 14-26</span>
+                        <span><b>2</b> server.js · 140-149</span>
+                      </div>
+                    </aside>
                   )}
                 </div>
               )}
@@ -1338,7 +1356,7 @@ export default function App() {
                 id="question"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder={ready ? "Ask about this codebase" : "Index a repo first"}
+                placeholder={ready ? "Ask about this codebase" : "Paste a repo URL above to start asking..."}
                 disabled={!ready}
               />
               <button type="submit" disabled={!ready || busy}>
