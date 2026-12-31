@@ -18,6 +18,7 @@
 
 ## 📖 Table of Contents
 - [About the Project](#-about-the-project)
+- [Screenshots](#-screenshots)
 - [Key Features](#key-features)
 - [Tech Stack](#️-tech-stack)
 - [Getting Started](#-getting-started)
@@ -57,7 +58,25 @@ written answers are billed to their key, not the server's.
 * **Chat history per repository:** Repositories panel with chats grouped by repo, search (Ctrl/Cmd + K), delete chats, and remove repositories.
 * **Incremental sync:** Re-indexing only re-embeds changed files and new commits, based on the stored head SHA.
 * **Safe indexing:** Secrets (`.env`), dependency folders, lockfiles, binaries, and oversized files are never indexed.
+* **One-click demo:** "Try the demo" indexes GitContext itself and answers a sample question with citations — no signup, no API key.
+* **Indexing controls:** Live progress with cancel (button or Esc), stop-response while an answer streams, and example repositories (Flask, Click, HTTPX) that index in one click.
 * **Light and dark mode:** Including a true-black dark theme; your choice is remembered.
+
+---
+
+## 📸 Screenshots
+
+### Home — ask a codebase anything
+![GitContext home](docs/screenshots/home.svg)
+
+### Example repositories and guest history panel
+![GitContext examples](docs/screenshots/examples.svg)
+
+### Settings — bring your own LLM API key
+![GitContext settings](docs/screenshots/settings.svg)
+
+### About — how it works under the hood
+![GitContext about](docs/screenshots/about.svg)
 
 ---
 
@@ -128,6 +147,8 @@ API documentation is available at http://localhost:8000/docs.
 | `LLM_BASE_URL` | OpenAI-compatible API base URL | No | `https://api.openai.com/v1` |
 | `LLM_MODEL` | Default LLM model | No | `gpt-4o-mini` |
 | `APP_SECRET` | Secret for encrypting users' saved API keys; set a long random value in production | No | Generated into the data directory |
+| `DATABASE_URL` | PostgreSQL connection string (Neon/Supabase); unset uses local SQLite | No | — |
+| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API | No | Localhost dev origin |
 | `MAX_FILE_BYTES` | Largest file size indexed | No | `307200` |
 | `MAX_COMMITS` | Maximum commits indexed per repository | No | `200` |
 
@@ -169,6 +190,11 @@ curl -X POST localhost:8000/repos/1/chat \
 ---
 
 ## 🌐 Deployment
+
+The live demo runs free on Vercel (frontend) + Render (backend, Singapore)
++ Neon PostgreSQL. Indexed clones/vectors reset when the backend restarts
+(repositories re-index on next use); accounts, saved keys, and chat
+history persist in PostgreSQL.
 
 The full stack (frontend, backend, Qdrant) runs with Docker Compose:
 
@@ -218,6 +244,7 @@ Production checklist:
 | `GET` | `/repos/{id}` | Repository details |
 | `GET` | `/repos/{id}/status` | Indexing status, progress, and counts |
 | `POST` | `/repos/{id}/sync` | Incremental re-index since the last SHA |
+| `POST` | `/repos/{id}/cancel` | Cancel an in-progress indexing run |
 | `POST` | `/repos/{id}/chat` | Ask a question; returns answer and citations |
 | `POST` | `/repos/{id}/chat/stream` | Ask a question; streams the answer (SSE) |
 | `GET` | `/history` | Your repositories, each with its chats |
@@ -250,7 +277,8 @@ backend/
       auth.py              Password hashing, sessions, key encryption
       providers.py         LLM provider config and API-key testing
   tests/                   Unit tests
-docker-compose.yml         Backend + Qdrant
+docker-compose.yml         Frontend + backend + Qdrant
+docs/screenshots/          README screenshots
 ```
 
 ---
